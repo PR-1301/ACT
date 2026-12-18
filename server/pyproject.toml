@@ -7,7 +7,9 @@ authors = [
     { name = "PR", email = "ponnurajan.1314@gmail.com" }
 ]
 requires-python = ">=3.14"
-dependencies = []
+dependencies = [
+    "kagglehub>=1.0.3",
+]
 
 [project.scripts]
 server = "server:main"
