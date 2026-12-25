@@ -2,3 +2,9 @@
 .env
 __pycache__
 src/datasets/
+models/
+outputs/
+*.pt
+*.pth
+*.bin
+*.safetensors
