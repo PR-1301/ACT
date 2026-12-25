@@ -1,0 +1,39 @@
+# ACT (Automated Carbon Tracking) – Python Dependencies (Phase 1)
+# Python version: 3.12 (>=3.12, <3.13)
+#
+# Non-GPU / CPU-only laptops (recommended for Linux/Windows without NVIDIA GPU):
+#   pip install -r requirements.txt --extra-index-url https://download.pytorch.org/whl/cpu
+#
+# macOS (Intel / Apple Silicon) or GPU laptops (NVIDIA CUDA):
+#   pip install -r requirements.txt
+#
+# Note: paddlepaddle from PyPI is CPU-only by default and works on non-GPU laptops.
+# For reproducible workspace installs using uv, see server/pyproject.toml.
+
+# Core Deep Learning & Document Understanding
+torch>=2.4
+transformers>=4.44
+accelerate>=0.34
+
+# External OCR (PaddleOCR)
+paddlepaddle>=2.6
+paddleocr>=2.8
+
+# Image & PDF Processing
+pillow>=10.4
+opencv-python-headless>=4.10
+pymupdf>=1.24
+
+# Data Schemas, Config & Evaluation
+pydantic>=2.8
+pyyaml>=6.0
+numpy>=1.26,<2.0
+seqeval>=1.2.2
+scikit-learn>=1.5
+
+# Utilities & Datasets
+kagglehub>=1.0.3
+tqdm>=4.66
+
+# Development / Testing
+pytest>=8.3
