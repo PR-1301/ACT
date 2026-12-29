@@ -5,6 +5,9 @@ All notable changes to ACT (Automated Carbon Tracking) will be documented in thi
 ## [Unreleased]
 
 ### Added
+- Document processing module (`server/src/act/document_processing/loader.py`) supporting file validation (`.pdf`, `.png`, `.jpg`, `.jpeg`), unique `document_id` generation, EXIF-aware image loading, and independent multi-page PDF rendering via `pymupdf`.
+- Image preprocessing module (`server/src/act/preprocessing/image.py`) supporting RGB conversion, optional OpenCV denoising and CLAHE contrast enhancement, aspect-preserving or exact resizing, and forward/inverse `BoundingBox` transform tracking (`TransformMetadata`).
+- Unit tests in `server/tests/test_document_processing.py` and `server/tests/test_preprocessing.py` (40 total tests passing across `server/tests/`).
 - Canonical BIO label schema in `server/configs/labels.json` (57 entity types, 115 BIO labels covering common and activity-specific invoice fields, `ignore_label_id = -100`).
 - Shared Pydantic v2 schemas under `server/src/act/schemas/`: `ocr.py` (`BoundingBox`, `OCRWord`, `OCRPageResult`, `OCRDocumentResult`), `extraction.py` (`ValidationStatus`, `ExtractedField`, `LineItem`, `CommonInvoiceFields`, `ActivityRecord`, `ExtractionResult`), and `labels.py` (`LabelSchema`, `load_label_schema`).
 - Unit tests in `server/tests/test_schemas.py` (20 tests passing via `pytest`).
