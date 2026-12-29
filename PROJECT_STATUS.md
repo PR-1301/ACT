@@ -40,7 +40,8 @@ Complete the Deep Learning pipeline before developing the carbon calculation eng
 - [x] `cord-1000` and `SROIE2019` datasets downloaded locally to `server/src/datasets/` (gitignored).
 - [x] Document processing implemented (`server/src/act/document_processing/loader.py`: file validation, EXIF-safe image loading, multi-page PDF rendering via `pymupdf`).
 - [x] Image preprocessing implemented (`server/src/act/preprocessing/image.py`: RGB conversion, optional OpenCV denoise/CLAHE contrast, resize with forward/inverse bbox transform tracking).
-- [x] Unit tests for schemas, document processing, and preprocessing passing (`server/tests/`, 40 passed).
+- [x] Unit tests for schemas, document processing, and preprocessing passing (`server/tests/`, 46 passed, 0 warnings).
+- [x] Hardening fixes applied (`import pymupdf`, white-background alpha compositing, password-protected PDF check, `DecompressionBombError` wrapping, `raw_value=None` + `VALID` rejection).
 - [ ] Dataset collection finalized (domain-specific carbon invoices still needed).
 - [ ] Annotation pipeline implemented.
 - [ ] Training pipeline implemented.

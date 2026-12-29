@@ -4,6 +4,13 @@ All notable changes to ACT (Automated Carbon Tracking) will be documented in thi
 
 ## [Unreleased]
 
+### Fixed
+- Replaced deprecated `import fitz` with `import pymupdf` in `server/src/act/document_processing/loader.py` and `server/tests/test_document_processing.py` (clears `FutureWarning`).
+- Composited transparent images (`RGBA`, `LA`, `PA`, and palette `P` with transparency) onto a white background before converting to RGB in `loader.py` and `server/src/act/preprocessing/image.py`.
+- Added explicit `pdf.needs_pass` check for password-protected PDFs and wrapped `Image.DecompressionBombError` in `DocumentProcessingError` in `loader.py`.
+- Rejected `validation_status="valid"` when `raw_value is None` in `server/src/act/schemas/extraction.py`.
+- Added 6 unit tests covering these edge cases (46 total tests passing, 0 warnings).
+
 ### Added
 - Document processing module (`server/src/act/document_processing/loader.py`) supporting file validation (`.pdf`, `.png`, `.jpg`, `.jpeg`), unique `document_id` generation, EXIF-aware image loading, and independent multi-page PDF rendering via `pymupdf`.
 - Image preprocessing module (`server/src/act/preprocessing/image.py`) supporting RGB conversion, optional OpenCV denoising and CLAHE contrast enhancement, aspect-preserving or exact resizing, and forward/inverse `BoundingBox` transform tracking (`TransformMetadata`).

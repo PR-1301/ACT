@@ -210,6 +210,13 @@ class TestExtractionSchemas:
         with pytest.raises(ValidationError, match="do not invent missing values"):
             ExtractedField(field_name="electricity_consumption", normalized_value=1250)
 
+    def test_rejects_valid_status_without_raw_value(self) -> None:
+        with pytest.raises(ValidationError, match="cannot be 'valid'"):
+            ExtractedField(
+                field_name="electricity_consumption",
+                validation_status=ValidationStatus.VALID,
+            )
+
     def test_rejects_missing_status_with_raw_value(self) -> None:
         with pytest.raises(ValidationError, match="cannot be 'missing'"):
             ExtractedField(

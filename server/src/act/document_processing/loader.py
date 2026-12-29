@@ -6,7 +6,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from uuid import uuid4
 
-import fitz  # PyMuPDF
+import pymupdf
 from PIL import Image, ImageOps, UnidentifiedImageError
 
 SUPPORTED_IMAGE_EXTENSIONS = frozenset({".png", ".jpg", ".jpeg"})
@@ -84,15 +84,17 @@ def _render_pdf_pages(
         raise ValueError("dpi must be a positive integer.")
 
     zoom = dpi / 72.0
-    matrix = fitz.Matrix(zoom, zoom)
+    matrix = pymupdf.Matrix(zoom, zoom)
 
     try:
-        pdf = fitz.open(path)
+        pdf = pymupdf.open(path)
     except Exception as exc:
         raise DocumentProcessingError(f"Failed to open PDF '{path}': {exc}") from exc
 
     pages: list[PageImage] = []
     try:
+        if pdf.needs_pass:
+            raise DocumentProcessingError(f"PDF is password-protected: {path}")
         if pdf.page_count == 0:
             raise DocumentProcessingError(f"PDF contains no pages: {path}")
         if max_pages is not None and pdf.page_count > max_pages:
@@ -102,7 +104,7 @@ def _render_pdf_pages(
 
         for idx in range(pdf.page_count):
             page = pdf.load_page(idx)
-            pixmap = page.get_pixmap(matrix=matrix, colorspace=fitz.csRGB, alpha=False)
+            pixmap = page.get_pixmap(matrix=matrix, colorspace=pymupdf.csRGB, alpha=False)
             image = Image.frombytes("RGB", (pixmap.width, pixmap.height), pixmap.samples)
             pages.append(
                 PageImage(
@@ -123,13 +125,27 @@ def _render_pdf_pages(
     return pages
 
 
+def _convert_to_rgb(image: Image.Image) -> Image.Image:
+    """Convert an image to RGB, compositing any alpha channel onto white."""
+    has_transparency = image.mode in ("RGBA", "LA", "PA") or (
+        image.mode == "P" and "transparency" in image.info
+    )
+    if has_transparency:
+        rgba = image.convert("RGBA")
+        background = Image.new("RGBA", rgba.size, (255, 255, 255, 255))
+        return Image.alpha_composite(background, rgba).convert("RGB")
+    if image.mode != "RGB":
+        return image.convert("RGB")
+    return image
+
+
 def _load_image_page(path: Path) -> PageImage:
     try:
         with Image.open(path) as img:
             transposed = ImageOps.exif_transpose(img)
-            rgb_image = transposed.convert("RGB")
+            rgb_image = _convert_to_rgb(transposed)
             rgb_image.load()
-    except (UnidentifiedImageError, OSError) as exc:
+    except (UnidentifiedImageError, Image.DecompressionBombError, OSError) as exc:
         raise DocumentProcessingError(f"Failed to load image '{path}': {exc}") from exc
 
     width, height = rgb_image.size

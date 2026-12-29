@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
-import fitz
+import pymupdf
 import pytest
 from PIL import Image
 
@@ -16,7 +16,7 @@ from act.document_processing import (
 
 
 def _create_sample_pdf(path: Path, page_count: int = 2) -> Path:
-    doc = fitz.open()
+    doc = pymupdf.open()
     for idx in range(page_count):
         page = doc.new_page(width=400, height=600)
         page.insert_text((50, 80), f"Invoice Page {idx + 1}")
@@ -117,3 +117,40 @@ class TestLoadDocument:
         path = tmp_path / "doc.png"
         Image.new("RGB", (10, 10), color="white").save(path)
         assert load_document(path).document_id != load_document(path).document_id
+
+    def test_transparent_rgba_composites_onto_white(self, tmp_path: Path) -> None:
+        path = tmp_path / "transparent.png"
+        Image.new("RGBA", (20, 20), color=(0, 0, 0, 0)).save(path)
+
+        doc = load_document(path)
+        pixel = doc.pages[0].image.getpixel((10, 10))
+        assert pixel == (255, 255, 255)
+
+    def test_rejects_password_protected_pdf(self, tmp_path: Path) -> None:
+        path = tmp_path / "encrypted.pdf"
+        doc = pymupdf.open()
+        page = doc.new_page(width=200, height=200)
+        page.insert_text((20, 40), "Secret")
+        doc.save(
+            path,
+            encryption=pymupdf.PDF_ENCRYPT_AES_256,
+            user_pw="user123",
+            owner_pw="owner123",
+        )
+        doc.close()
+
+        with pytest.raises(DocumentProcessingError, match="password-protected"):
+            load_document(path)
+
+    def test_wraps_decompression_bomb_error(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        path = tmp_path / "bomb.png"
+        Image.new("RGB", (10, 10), color="white").save(path)
+
+        def _raise_bomb(_path: Path) -> Image.Image:
+            raise Image.DecompressionBombError("Image size exceeds limit")
+
+        monkeypatch.setattr(Image, "open", _raise_bomb)
+        with pytest.raises(DocumentProcessingError, match="Failed to load image"):
+            load_document(path)

@@ -44,6 +44,10 @@ class ExtractedField(BaseModel):
                     "normalized_value cannot be set when raw_value is None "
                     "(do not invent missing values)."
                 )
+            if self.validation_status == ValidationStatus.VALID:
+                raise ValueError(
+                    "validation_status cannot be 'valid' when raw_value is None."
+                )
         else:
             if not self.raw_value.strip():
                 raise ValueError("raw_value must be None or non-empty text.")

@@ -127,7 +127,15 @@ def preprocess_image(
         raise ValueError("Image dimensions must be positive.")
 
     if image.mode != "RGB":
-        processed = image.convert("RGB")
+        has_transparency = image.mode in ("RGBA", "LA", "PA") or (
+            image.mode == "P" and "transparency" in image.info
+        )
+        if has_transparency:
+            rgba = image.convert("RGBA")
+            background = Image.new("RGBA", rgba.size, (255, 255, 255, 255))
+            processed = Image.alpha_composite(background, rgba).convert("RGB")
+        else:
+            processed = image.convert("RGB")
         operations.append(f"convert_rgb(from={image.mode})")
     else:
         processed = image.copy()

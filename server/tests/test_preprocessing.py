@@ -82,3 +82,18 @@ class TestPreprocessImage:
         out_of_bounds = BoundingBox(x0=80, y0=80, x1=150, y1=150)
         clamped = result.transform.transform_bbox(out_of_bounds)
         assert clamped.to_list() == [40, 40, 50, 50]
+
+    def test_transparent_rgba_composites_onto_white(self) -> None:
+        img = Image.new("RGBA", (20, 20), color=(0, 0, 0, 0))
+        result = preprocess_image(img)
+        assert result.image.mode == "RGB"
+        assert result.image.getpixel((10, 10)) == (255, 255, 255)
+        assert "convert_rgb(from=RGBA)" in result.transform.operations
+
+    def test_palette_transparency_composites_onto_white(self) -> None:
+        img = Image.new("P", (20, 20), color=0)
+        img.info["transparency"] = 0
+        result = preprocess_image(img)
+        assert result.image.mode == "RGB"
+        assert result.image.getpixel((10, 10)) == (255, 255, 255)
+        assert "convert_rgb(from=P)" in result.transform.operations
