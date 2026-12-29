@@ -12,6 +12,9 @@ All notable changes to ACT (Automated Carbon Tracking) will be documented in thi
 - Added 6 unit tests covering these edge cases (46 total tests passing, 0 warnings).
 
 ### Added
+- PaddleOCR wrapper module (`server/src/act/ocr/paddle_ocr.py`, exported from `act.ocr`) with lazy initialization, CPU-safe defaults (`use_gpu=False`, `enable_mkldnn=False`), `drop_score` wired from `min_confidence`, configurable `det_limit_side_len`, `[None]`/empty page handling, vertical-overlap line grouping before reading-order sorting, degenerate box filtering (after polygon clamping, word splitting, and inverse resize), inverse bbox mapping back to original page coordinates, and JSON persistence (`save_ocr_result` / `load_ocr_result`).
+- Real PaddleOCR raw output fixture saved from `server/src/datasets/fuel_bill/receipt_001.png` at `server/tests/fixtures/paddleocr_raw_sample.json` (verified `paddleocr 2.10.0` + `paddlepaddle 3.3.1` inference with `enable_mkldnn=False`).
+- Offline unit tests in `server/tests/test_ocr.py` covering config, constructor forwarding, real fixture parsing, empty/`[None]` results, line grouping across boundaries, degenerate box dropping, inverse resize transforms, BGR conversion, multi-page PDF OCR, error wrapping, and persistence (63 total tests passing, 0 warnings).
 - Document processing module (`server/src/act/document_processing/loader.py`) supporting file validation (`.pdf`, `.png`, `.jpg`, `.jpeg`), unique `document_id` generation, EXIF-aware image loading, and independent multi-page PDF rendering via `pymupdf`.
 - Image preprocessing module (`server/src/act/preprocessing/image.py`) supporting RGB conversion, optional OpenCV denoising and CLAHE contrast enhancement, aspect-preserving or exact resizing, and forward/inverse `BoundingBox` transform tracking (`TransformMetadata`).
 - Unit tests in `server/tests/test_document_processing.py` and `server/tests/test_preprocessing.py` (40 total tests passing across `server/tests/`).

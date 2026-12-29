@@ -40,9 +40,11 @@ Complete the Deep Learning pipeline before developing the carbon calculation eng
 - [x] `cord-1000` and `SROIE2019` datasets downloaded locally to `server/src/datasets/` (gitignored).
 - [x] Document processing implemented (`server/src/act/document_processing/loader.py`: file validation, EXIF-safe image loading, multi-page PDF rendering via `pymupdf`).
 - [x] Image preprocessing implemented (`server/src/act/preprocessing/image.py`: RGB conversion, optional OpenCV denoise/CLAHE contrast, resize with forward/inverse bbox transform tracking).
-- [x] Unit tests for schemas, document processing, and preprocessing passing (`server/tests/`, 46 passed, 0 warnings).
+- [x] Unit tests for schemas, document processing, preprocessing, and OCR passing (`server/tests/`, 63 passed, 0 warnings).
 - [x] Hardening fixes applied (`import pymupdf`, white-background alpha compositing, password-protected PDF check, `DecompressionBombError` wrapping, `raw_value=None` + `VALID` rejection).
-- [ ] Dataset collection finalized (domain-specific carbon invoices still needed).
+- [x] PaddleOCR wrapper implemented (`server/src/act/ocr/paddle_ocr.py`) with CPU-safe defaults (`use_gpu=False`, `enable_mkldnn=False`), `drop_score` mapped from `min_confidence`, configurable `det_limit_side_len`, `[None]`/empty page handling, line grouping before sorting, degenerate box filtering, inverse coordinate mapping, and JSON persistence.
+- [x] Real one-image PaddleOCR inference verified (`paddleocr 2.10.0` + `paddlepaddle 3.3.1`, `enable_mkldnn=False`) on `fuel_bill/receipt_001.png` and saved as `server/tests/fixtures/paddleocr_raw_sample.json`.
+- [ ] Dataset collection finalized (domain-specific carbon invoices still needed; `fuel_bill/` has 252 unlabeled synthetic single-template PNGs).
 - [ ] Annotation pipeline implemented.
 - [ ] Training pipeline implemented.
 - [ ] Model fine-tuned.
@@ -52,9 +54,9 @@ Complete the Deep Learning pipeline before developing the carbon calculation eng
 
 ## Pending Tasks
 
-1. Finalize document type taxonomy and collect/select domain-specific carbon invoice datasets (evaluating `IDSEM` and `invoice-extraction-benchmark` alongside local `SROIE2019`/`cord-1000`).
-2. Implement PaddleOCR wrapper (`server/src/act/ocr/`).
-3. Build dataset preparation / annotation workflow and converters.
+1. Finalize document type taxonomy and collect/select domain-specific carbon invoice datasets (evaluating `IDSEM` and `invoice-extraction-benchmark` alongside local `SROIE2019`/`cord-1000` and unlabeled `fuel_bill/`).
+2. Tune/verify PaddleOCR settings (e.g., `det_limit_side_len=1440` or `enhance_contrast=True`) on low-contrast dot-matrix `fuel_bill/` receipts.
+3. Build dataset preparation / annotation workflow and converters (`SROIE2019`, `cord-1000`, and ACT BIO format).
 4. Fine-tune LayoutLMv3 (`microsoft/layoutlmv3-base`).
 5. Evaluate field-level extraction performance and validate structured extraction.
 
@@ -70,7 +72,8 @@ Complete the Deep Learning pipeline before developing the carbon calculation eng
 
 ## Known Limitations / Open Decisions
 
-- Dataset size and domain-specific invoice sources not finalized (`SROIE2019`/`cord-1000` are retail receipts).
+- Dataset size and domain-specific invoice sources not finalized (`SROIE2019`/`cord-1000` are retail receipts; `fuel_bill/` contains 252 unlabeled synthetic single-template receipts).
+- At `det_limit_side_len=960`, PaddleOCR on `fuel_bill/receipt_001.png` (660×1348 dot-matrix) produced minor recognition errors (e.g., `VOLUME LTR]:4.831` instead of `VOLUME (LTR) : 4.83 lt`, `DATE:2026-01-0107:00`, `RECEIPT N0:5409`, `Ep Madurai`); higher `det_limit_side_len` or contrast enhancement should be evaluated before weak-labeling.
 - Annotation tool not finalized.
 - GPU VRAM is 4 GB (RTX 3050 A Laptop GPU); training config uses batch size 1, gradient accumulation 8, fp16, and gradient checkpointing.
 - Final backend framework not finalized.
@@ -80,4 +83,4 @@ Complete the Deep Learning pipeline before developing the carbon calculation eng
 
 ## Next Development Task
 
-Implement the PaddleOCR wrapper under `server/src/act/ocr/` returning standardized `OCRPageResult` / `OCRDocumentResult` outputs (word-level tokens, bounding boxes, recognition confidence, page metadata), with mocked unit tests and a smoke test.
+Implement dataset loaders/converters under `server/src/act/data/` (starting with `SROIE2019` / `cord-1000` to ACT BIO training format with document-level split/leakage checks) and decide whether to add `REFRIGERANT_*` / `STEAM_UNIT` labels to `server/configs/labels.json`.
