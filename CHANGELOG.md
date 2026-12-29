@@ -12,6 +12,14 @@ All notable changes to ACT (Automated Carbon Tracking) will be documented in thi
 - Added 6 unit tests covering these edge cases (46 total tests passing, 0 warnings).
 
 ### Added
+- Dataset pipeline under `server/src/act/data/` (`samples.py`, `split.py`, `converters.py`, `dataset.py`, `prepare.py`) targeting frozen `server/configs/labels.json` v1.0.0 (57 entity types / 115 labels; `REFRIGERANT_*` and `STEAM_UNIT` deferred):
+  - `TrainingSample` Pydantic schema with BIO transition validation and JSONL read/write helpers.
+  - `SROIE2019` converter (document-level entity alignment with comma-safe box parsing and bottom-up `TOTAL_AMOUNT` matching including alpha-prefixed currency tokens like `RM9.00`; unmatched entities tracked per sample).
+  - `CORD-1000` converter (auto-detects nested `CORD/CORD/`, maps `is_key=1` captions to `O`, preserves `group_id` span boundaries, tags unmapped categories as `O`).
+  - Document-level deduplication and SHA-256 leakage checks (`check_no_leakage`, `sanitize_presplit_datasets`, `split_samples`).
+  - `align_labels_with_word_ids`, `encode_sample_windows` (sliding window), and `ACTLayoutLMv3Dataset` enforcing `apply_ocr=False`.
+  - CLI `python -m act.data.prepare` producing deduplicated `server/src/datasets/processed/{train,val,test}/samples.jsonl` (1,351 / 161 / 444 docs, 0 leakage, 17 duplicate images removed) and `manifest.json`.
+- Unit tests in `server/tests/test_data.py` (78 total tests passing across `server/tests/`, 0 warnings).
 - PaddleOCR wrapper module (`server/src/act/ocr/paddle_ocr.py`, exported from `act.ocr`) with lazy initialization, CPU-safe defaults (`use_gpu=False`, `enable_mkldnn=False`), `drop_score` wired from `min_confidence`, configurable `det_limit_side_len`, `[None]`/empty page handling, vertical-overlap line grouping before reading-order sorting, degenerate box filtering (after polygon clamping, word splitting, and inverse resize), inverse bbox mapping back to original page coordinates, and JSON persistence (`save_ocr_result` / `load_ocr_result`).
 - Real PaddleOCR raw output fixture saved from `server/src/datasets/fuel_bill/receipt_001.png` at `server/tests/fixtures/paddleocr_raw_sample.json` (verified `paddleocr 2.10.0` + `paddlepaddle 3.3.1` inference with `enable_mkldnn=False`).
 - Offline unit tests in `server/tests/test_ocr.py` covering config, constructor forwarding, real fixture parsing, empty/`[None]` results, line grouping across boundaries, degenerate box dropping, inverse resize transforms, BGR conversion, multi-page PDF OCR, error wrapping, and persistence (63 total tests passing, 0 warnings).

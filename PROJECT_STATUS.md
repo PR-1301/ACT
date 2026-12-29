@@ -44,6 +44,9 @@ Complete the Deep Learning pipeline before developing the carbon calculation eng
 - [x] Hardening fixes applied (`import pymupdf`, white-background alpha compositing, password-protected PDF check, `DecompressionBombError` wrapping, `raw_value=None` + `VALID` rejection).
 - [x] PaddleOCR wrapper implemented (`server/src/act/ocr/paddle_ocr.py`) with CPU-safe defaults (`use_gpu=False`, `enable_mkldnn=False`), `drop_score` mapped from `min_confidence`, configurable `det_limit_side_len`, `[None]`/empty page handling, line grouping before sorting, degenerate box filtering, inverse coordinate mapping, and JSON persistence.
 - [x] Real one-image PaddleOCR inference verified (`paddleocr 2.10.0` + `paddlepaddle 3.3.1`, `enable_mkldnn=False`) on `fuel_bill/receipt_001.png` and saved as `server/tests/fixtures/paddleocr_raw_sample.json`.
+- [x] Dataset pipeline implemented under `server/src/act/data/` (`samples.py`, `split.py`, `converters.py`, `dataset.py`, `prepare.py`) keeping `server/configs/labels.json` v1.0.0 frozen at 57 entity types / 115 labels.
+- [x] Processed deduplicated, leakage-checked BIO JSONL splits generated under `server/src/datasets/processed/` (`train`: 1,351 docs, `val`: 161 docs, `test`: 444 docs; `has_leakage: false`; 17 exact-image duplicates removed across SROIE2019 and CORD-1000).
+- [x] Unit tests for schemas, document processing, preprocessing, OCR, and data passing (`server/tests/`, 78 passed, 0 warnings).
 - [ ] Dataset collection finalized (domain-specific carbon invoices still needed; `fuel_bill/` has 252 unlabeled synthetic single-template PNGs).
 - [ ] Annotation pipeline implemented.
 - [ ] Training pipeline implemented.
@@ -56,9 +59,9 @@ Complete the Deep Learning pipeline before developing the carbon calculation eng
 
 1. Finalize document type taxonomy and collect/select domain-specific carbon invoice datasets (evaluating `IDSEM` and `invoice-extraction-benchmark` alongside local `SROIE2019`/`cord-1000` and unlabeled `fuel_bill/`).
 2. Tune/verify PaddleOCR settings (e.g., `det_limit_side_len=1440` or `enhance_contrast=True`) on low-contrast dot-matrix `fuel_bill/` receipts.
-3. Build dataset preparation / annotation workflow and converters (`SROIE2019`, `cord-1000`, and ACT BIO format).
-4. Fine-tune LayoutLMv3 (`microsoft/layoutlmv3-base`).
-5. Evaluate field-level extraction performance and validate structured extraction.
+3. Build LayoutLMv3 fine-tuning, evaluation (`seqeval` + exact match), and inference pipeline (`server/src/act/layoutlmv3/`).
+4. Implement BIO span reconstruction & structured extraction (`server/src/act/information_extraction/`).
+5. Evaluate field-level extraction performance and validate structured extraction end-to-end.
 
 ## Known Decisions
 
@@ -84,4 +87,4 @@ Complete the Deep Learning pipeline before developing the carbon calculation eng
 
 ## Next Development Task
 
-Implement dataset loaders/converters under `server/src/act/data/` (starting with `SROIE2019` / `cord-1000` to ACT BIO training format with document-level split/leakage checks) and decide whether to add `REFRIGERANT_*` / `STEAM_UNIT` labels to `server/configs/labels.json`.
+Implement LayoutLMv3 model loading, fine-tuning, evaluation (`seqeval` + field-level exact match), and inference under `server/src/act/layoutlmv3/` (with hardware-aware CPU/GPU config fallback alongside the 4 GB VRAM RTX 3050 profile in `server/configs/train_layoutlmv3.yaml`), followed by BIO span reconstruction under `server/src/act/information_extraction/`.
