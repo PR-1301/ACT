@@ -5,6 +5,10 @@ All notable changes to ACT (Automated Carbon Tracking) will be documented in thi
 ## [Unreleased]
 
 ### Added
+- Canonical BIO label schema in `server/configs/labels.json` (57 entity types, 115 BIO labels covering common and activity-specific invoice fields, `ignore_label_id = -100`).
+- Shared Pydantic v2 schemas under `server/src/act/schemas/`: `ocr.py` (`BoundingBox`, `OCRWord`, `OCRPageResult`, `OCRDocumentResult`), `extraction.py` (`ValidationStatus`, `ExtractedField`, `LineItem`, `CommonInvoiceFields`, `ActivityRecord`, `ExtractionResult`), and `labels.py` (`LabelSchema`, `load_label_schema`).
+- Unit tests in `server/tests/test_schemas.py` (20 tests passing via `pytest`).
+- Configured `[tool.pytest.ini_options]` (`pythonpath = ["src"]`, `testpaths = ["tests"]`) in `server/pyproject.toml`.
 - Root [requirements.txt](requirements.txt) mirroring `server/pyproject.toml` Phase 1 dependencies, with CPU-only / non-GPU laptop installation instructions (`--extra-index-url https://download.pytorch.org/whl/cpu`) and cross-platform compatibility.
 - Phase 1 Deep Learning directory structure under `server/src/act/` with modular packages for `schemas`, `document_processing`, `preprocessing`, `ocr`, `data`, `layoutlmv3`, `information_extraction`, and placeholders for Phases 2–3 (`data_validation`, `document_classification`, `activity_classification`, `scope_classification`, `emission_factors`, `carbon_calculation`).
 - `server/configs/`, `server/models/` (gitignored), and `server/tests/` directories.

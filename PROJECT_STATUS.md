@@ -34,7 +34,11 @@ Complete the Deep Learning pipeline before developing the carbon calculation eng
 - [x] Phase 1 modular package structure created under `server/src/act/`, `server/configs/`, `server/models/`, and `server/tests/`.
 - [x] Phase 1 dependencies installed via `uv sync` and import/CUDA verified (`torch 2.16.0+cu132`, `transformers 5.27.1`, `paddlepaddle 3.3.1`, `paddleocr 2.10.0`).
 - [x] `CHANGELOG.md` created and `server/.gitignore` updated for model outputs.
-- [ ] Dataset collection finalized.
+- [x] Canonical BIO label schema created (`server/configs/labels.json`, 57 entity types / 115 labels).
+- [x] Pydantic schemas implemented for OCR output (`ocr.py`), structured extraction (`extraction.py`), and BIO label validation/loading (`labels.py`) under `server/src/act/schemas/`.
+- [x] Schema unit tests added and passing (`server/tests/test_schemas.py`, 20 passed).
+- [x] `cord-1000` and `SROIE2019` datasets downloaded locally to `server/src/datasets/` (gitignored).
+- [ ] Dataset collection finalized (domain-specific carbon invoices still needed).
 - [ ] Annotation pipeline implemented.
 - [ ] Training pipeline implemented.
 - [ ] Model fine-tuned.
@@ -44,14 +48,12 @@ Complete the Deep Learning pipeline before developing the carbon calculation eng
 
 ## Pending Tasks
 
-1. Finalize document type taxonomy and canonical BIO label schema (`server/configs/labels.json`).
-2. Finalize Pydantic schemas for OCR output and structured extraction (`server/src/act/schemas/`).
-3. Collect/select representative invoice datasets (evaluating `IDSEM` and `invoice-extraction-benchmark` alongside `SROIE2019`/`cord-1000`).
-4. Implement document processing & image preprocessing (`server/src/act/document_processing/`, `server/src/act/preprocessing/`).
-5. Implement PaddleOCR wrapper (`server/src/act/ocr/`).
-6. Build dataset preparation / annotation workflow.
-7. Fine-tune LayoutLMv3 (`microsoft/layoutlmv3-base`).
-8. Evaluate field-level extraction performance and validate structured extraction.
+1. Finalize document type taxonomy and collect/select domain-specific carbon invoice datasets (evaluating `IDSEM` and `invoice-extraction-benchmark` alongside local `SROIE2019`/`cord-1000`).
+2. Implement document processing & image preprocessing (`server/src/act/document_processing/`, `server/src/act/preprocessing/`).
+3. Implement PaddleOCR wrapper (`server/src/act/ocr/`).
+4. Build dataset preparation / annotation workflow and converters.
+5. Fine-tune LayoutLMv3 (`microsoft/layoutlmv3-base`).
+6. Evaluate field-level extraction performance and validate structured extraction.
 
 ## Known Decisions
 
@@ -75,4 +77,4 @@ Complete the Deep Learning pipeline before developing the carbon calculation eng
 
 ## Next Development Task
 
-Finalize `server/configs/labels.json` (canonical BIO label mapping) and Pydantic schemas under `server/src/act/schemas/` for OCR page output and structured extraction output, with unit tests.
+Implement document processing (file validation, PDF-to-image conversion via `pymupdf`) and image preprocessing (RGB conversion, resizing, bbox transform tracking) under `server/src/act/document_processing/` and `server/src/act/preprocessing/`, with unit tests.
