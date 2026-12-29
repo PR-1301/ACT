@@ -69,6 +69,7 @@ Complete the Deep Learning pipeline before developing the carbon calculation eng
 - Support variable-size source documents.
 - Keep Scope classification dependent on activity context.
 - Pin Python `3.12` (`>=3.12,<3.13`) in `server/`.
+- Keep `server/configs/labels.json` v1.0.0 frozen at 57 entity types / 115 labels (deferring/omitting `REFRIGERANT_*` and dedicated `STEAM_UNIT` labels; `STEAM_CONSUMPTION` reuses `ENERGY_UNIT`).
 
 ## Known Limitations / Open Decisions
 
