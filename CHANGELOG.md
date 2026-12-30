@@ -12,6 +12,17 @@ All notable changes to ACT (Automated Carbon Tracking) will be documented in thi
 - Added 6 unit tests covering these edge cases (46 total tests passing, 0 warnings).
 
 ### Added
+- Structured information extraction module under `server/src/act/information_extraction/` (`reconstructor.py`, `extractor.py`):
+  - `compute_union_bbox`, `ReconstructedSpan`, `reconstruct_page_spans`, and `reconstruct_document_spans` (page-isolated span reconstruction, malformed predicted `I-` recovery, model + OCR confidence aggregation).
+  - `extract_structured_document`, `extract_from_ocr_and_model`, and `save_extraction_result` producing validated `ExtractionResult` JSON routing all 57 frozen `labels.json` v1.0.0 entities (12 common, 5 visual-row-grouped line-item, 40 per-page activity-specific with `activity_type=None`), flagging low confidence / malformed BIO as `REQUIRES_REVIEW`, conflicting duplicates as `AMBIGUOUS`, preserving every span in `raw_fields`, never inventing missing values, and keeping Scope/emissions decoupled.
+- Offline unit tests in `server/tests/test_information_extraction.py` (99 total tests passing across `server/tests/`, 0 warnings).
+- LayoutLMv3 pipeline under `server/src/act/layoutlmv3/` (`config.py`, `model.py`, `evaluate.py`, `train.py`, `infer.py`):
+  - Pydantic YAML config loader matching `server/configs/train_layoutlmv3.yaml` (`apply_ocr=False` strictly enforced) with automatic CPU/GPU runtime device and `fp16` fallback.
+  - Processor/model loading, frozen `labels.json` checkpoint snapshotting, and `save_total_limit` checkpoint pruning.
+  - Pure-Python `seqeval` entity-level precision/recall/F1, token/entity accuracy, field exact match, and document exact match evaluation (`evaluate.py`), plus malformed predicted `I-` handling.
+  - Pure PyTorch fine-tuning loop (`train.py`) supporting sliding-window expansion, `AdamW` weight-decay grouping, linear warmup/decay, gradient accumulation, gradient clipping, AMP `GradScaler`, and best-checkpoint restoration before test evaluation.
+  - Token classification inference (`infer.py`) with first-subword, highest-confidence sliding-window merging (`merge_window_word_predictions`) and `WordPrediction` / `PagePrediction` / `DocumentPrediction` schemas.
+- Offline unit tests in `server/tests/test_layoutlmv3.py` (90 total tests passing across `server/tests/`, 0 warnings).
 - Dataset pipeline under `server/src/act/data/` (`samples.py`, `split.py`, `converters.py`, `dataset.py`, `prepare.py`) targeting frozen `server/configs/labels.json` v1.0.0 (57 entity types / 115 labels; `REFRIGERANT_*` and `STEAM_UNIT` deferred):
   - `TrainingSample` Pydantic schema with BIO transition validation and JSONL read/write helpers.
   - `SROIE2019` converter (document-level entity alignment with comma-safe box parsing and bottom-up `TOTAL_AMOUNT` matching including alpha-prefixed currency tokens like `RM9.00`; unmatched entities tracked per sample).

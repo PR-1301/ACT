@@ -46,10 +46,11 @@ Complete the Deep Learning pipeline before developing the carbon calculation eng
 - [x] Real one-image PaddleOCR inference verified (`paddleocr 2.10.0` + `paddlepaddle 3.3.1`, `enable_mkldnn=False`) on `fuel_bill/receipt_001.png` and saved as `server/tests/fixtures/paddleocr_raw_sample.json`.
 - [x] Dataset pipeline implemented under `server/src/act/data/` (`samples.py`, `split.py`, `converters.py`, `dataset.py`, `prepare.py`) keeping `server/configs/labels.json` v1.0.0 frozen at 57 entity types / 115 labels.
 - [x] Processed deduplicated, leakage-checked BIO JSONL splits generated under `server/src/datasets/processed/` (`train`: 1,351 docs, `val`: 161 docs, `test`: 444 docs; `has_leakage: false`; 17 exact-image duplicates removed across SROIE2019 and CORD-1000).
-- [x] Unit tests for schemas, document processing, preprocessing, OCR, and data passing (`server/tests/`, 78 passed, 0 warnings).
+- [x] Unit tests for schemas, document processing, preprocessing, OCR, data, LayoutLMv3, and information extraction passing (`server/tests/`, 99 passed, 0 warnings).
+- [x] LayoutLMv3 pipeline implemented under `server/src/act/layoutlmv3/` (`config.py`, `model.py`, `evaluate.py`, `train.py`, `infer.py`) with `apply_ocr=False` enforcement, CPU/GPU `fp16` fallback, sliding-window training/inference, `seqeval` + field/document exact-match metrics, best-checkpoint test evaluation, and checkpoint pruning.
+- [x] BIO span reconstruction and structured extraction implemented under `server/src/act/information_extraction/` (`reconstructor.py`, `extractor.py`) producing validated `ExtractionResult` JSON with union bboxes, model/OCR review flags, row-grouped line items, per-page activity records (`activity_type=None`), and full `raw_fields` provenance (no invented values, no normalization, no Scope assignment).
 - [ ] Dataset collection finalized (domain-specific carbon invoices still needed; `fuel_bill/` has 252 unlabeled synthetic single-template PNGs).
 - [ ] Annotation pipeline implemented.
-- [ ] Training pipeline implemented.
 - [ ] Model fine-tuned.
 - [ ] Model evaluated.
 - [ ] Inference pipeline completed.
@@ -59,9 +60,8 @@ Complete the Deep Learning pipeline before developing the carbon calculation eng
 
 1. Finalize document type taxonomy and collect/select domain-specific carbon invoice datasets (evaluating `IDSEM` and `invoice-extraction-benchmark` alongside local `SROIE2019`/`cord-1000` and unlabeled `fuel_bill/`).
 2. Tune/verify PaddleOCR settings (e.g., `det_limit_side_len=1440` or `enhance_contrast=True`) on low-contrast dot-matrix `fuel_bill/` receipts.
-3. Build LayoutLMv3 fine-tuning, evaluation (`seqeval` + exact match), and inference pipeline (`server/src/act/layoutlmv3/`).
-4. Implement BIO span reconstruction & structured extraction (`server/src/act/information_extraction/`).
-5. Evaluate field-level extraction performance and validate structured extraction end-to-end.
+3. Fine-tune LayoutLMv3 (`microsoft/layoutlmv3-base`) on GPU (4 GB RTX 3050 laptop or cloud GPU) and record baseline validation/test metrics.
+4. Validate real-checkpoint end-to-end extraction (`PaddleOCR` → `LayoutLMv3Predictor` → `extract_structured_document`) on held-out test documents.
 
 ## Known Decisions
 
@@ -87,4 +87,4 @@ Complete the Deep Learning pipeline before developing the carbon calculation eng
 
 ## Next Development Task
 
-Implement LayoutLMv3 model loading, fine-tuning, evaluation (`seqeval` + field-level exact match), and inference under `server/src/act/layoutlmv3/` (with hardware-aware CPU/GPU config fallback alongside the 4 GB VRAM RTX 3050 profile in `server/configs/train_layoutlmv3.yaml`), followed by BIO span reconstruction under `server/src/act/information_extraction/`.
+Phase 1 code scaffolding is complete and offline-tested (99 passing tests). Next: (1) fine-tune `microsoft/layoutlmv3-base` on a CUDA GPU using `python -m act.layoutlmv3.train --config configs/train_layoutlmv3.yaml` to establish the SROIE/CORD baseline and verify real-model inference + extraction, and (2) collect/annotate domain-specific carbon invoices (plus tune PaddleOCR on `fuel_bill/`). Note: do not advance to Phase 2 until Phase 1 model extraction is validated on real documents (per `AGENTS.md`).
