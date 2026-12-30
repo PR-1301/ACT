@@ -12,6 +12,9 @@ All notable changes to ACT (Automated Carbon Tracking) will be documented in thi
 - Added 6 unit tests covering these edge cases (46 total tests passing, 0 warnings).
 
 ### Added
+- Label Studio annotation workflow bridge (`server/src/act/data/annotation.py`) connecting Notebook 01 OCR JSON outputs to manual annotation of all 57 frozen `labels.json` v1.0.0 entities and back into validated `TrainingSample` JSONLs (`labels` text spans + `rectanglelabels` boxes, skipping unannotated tasks, rejecting unknown labels).
+- Lightweight local remote-inference CLI (`server/src/act/inference_client/cli.py`, `python -m act.inference_client.cli health|extract`) reading `ACT_INFERENCE_API_KEY` from env vars with zero local `torch`/`paddleocr` imports.
+- Offline unit tests in `server/tests/test_annotation.py` and CLI tests in `server/tests/test_inference_client.py` (13 passed in 3.00s, 0 warnings).
 - Remote AI inference API bridge for Carbon Bridge (zero local `torch`, `paddleocr`, or `fastapi` required on the laptop):
   - `server/src/act/inference_client/client.py` (`RemoteInferenceConfig`, shared `PageImagePayload` / `OCRRequestPayload` / `PredictRequestPayload` / `HealthResponse`, base64 image helpers, stdlib `urllib.request` `RemoteInferenceClient` with `X-API-Key` support, and `run_ocr_and_extract_locally`).
   - `server/src/act/inference_server/app.py` (`create_inference_app` lazy-importing FastAPI to expose `/health`, `/ocr`, `/predict`, and `/extract` with constant-time API key verification).

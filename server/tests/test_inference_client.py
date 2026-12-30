@@ -276,3 +276,47 @@ class TestRemoteInferenceClient:
         from act.inference_server import create_inference_app
 
         assert callable(create_inference_app)
+
+    def test_cli_health_and_extract_hybrid_and_remote(self, tmp_path: Path, capsys) -> None:
+        from act.inference_client.cli import main as cli_main
+
+        img_path = tmp_path / "bill.png"
+        Image.new("RGB", (40, 30), color="white").save(img_path)
+        ocr_doc = _sample_ocr_doc()
+        prediction = _sample_prediction()
+
+        def fake_transport(method, url, headers, body, timeout):
+            if url.endswith("/health"):
+                return 200, HealthResponse(status="ok", ocr_ready=True, model_ready=True).model_dump_json().encode("utf-8")
+            if url.endswith("/ocr"):
+                return 200, ocr_doc.model_dump_json().encode("utf-8")
+            if url.endswith("/predict"):
+                return 200, prediction.model_dump_json().encode("utf-8")
+            if url.endswith("/extract"):
+                return 200, ExtractionResult(document_id="remote-doc", requires_review=True).model_dump_json().encode("utf-8")
+            return 404, b"{}"
+
+        fake_client = RemoteInferenceClient(
+            RemoteInferenceConfig(base_url="https://colab.test"),
+            transport=fake_transport,
+        )
+
+        rc_health = cli_main(["health", "--base-url", "https://colab.test"], client=fake_client)
+        assert rc_health == 0
+        assert '"status": "ok"' in capsys.readouterr().out
+
+        out_json = tmp_path / "out.json"
+        rc_extract = cli_main(
+            ["extract", "--base-url", "https://colab.test", "--file", str(img_path), "--output", str(out_json)],
+            client=fake_client,
+        )
+        assert rc_extract == 0
+        reloaded = ExtractionResult.model_validate_json(out_json.read_text(encoding="utf-8"))
+        assert reloaded.common_fields.total_amount.raw_value == "99.50"
+
+        rc_remote = cli_main(
+            ["extract", "--base-url", "https://colab.test", "--file", str(img_path), "--mode", "remote"],
+            client=fake_client,
+        )
+        assert rc_remote == 0
+        assert '"document_id": "remote-doc"' in capsys.readouterr().out

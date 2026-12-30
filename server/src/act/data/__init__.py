@@ -1,5 +1,13 @@
 """Dataset loading, conversion, BIO alignment, and leak-free splitting."""
 
+from act.data.annotation import (
+    AnnotationImportReport,
+    export_label_studio_config,
+    export_ocr_documents_to_label_studio_tasks,
+    export_ocr_json_dir_to_label_studio,
+    export_ocr_page_to_label_studio_task,
+    import_label_studio_annotations,
+)
 from act.data.converters import (
     CORD_TO_ACT_ENTITY,
     SROIE_TO_ACT_ENTITY,
@@ -35,6 +43,7 @@ from act.data.split import (
 
 __all__ = [
     "ACTLayoutLMv3Dataset",
+    "AnnotationImportReport",
     "CORD_TO_ACT_ENTITY",
     "LeakageError",
     "LeakageReport",
@@ -49,8 +58,13 @@ __all__ = [
     "convert_sroie_document",
     "deduplicate_samples",
     "encode_sample_windows",
+    "export_label_studio_config",
+    "export_ocr_documents_to_label_studio_tasks",
+    "export_ocr_json_dir_to_label_studio",
+    "export_ocr_page_to_label_studio_task",
     "find_cord_root",
     "find_sroie_root",
+    "import_label_studio_annotations",
     "load_samples_jsonl",
     "resolve_sample_image_path",
     "sanitize_presplit_datasets",

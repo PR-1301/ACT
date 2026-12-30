@@ -53,9 +53,10 @@ Complete the Deep Learning pipeline before developing the carbon calculation eng
   - `server/configs/train_layoutlmv3_colab.yaml` (T4 16 GB VRAM profile: batch 4, grad accum 2, Drive paths, `apply_ocr=false`).
   - `notebooks/01_paddleocr_tuning_and_batch_ocr.ipynb` (Drive mount, PaddleOCR 2.10.0 tuning benchmark on `fuel_bill/`, batch OCR JSON export).
   - `notebooks/02_layoutlmv3_train_eval_export.ipynb` (GPU check, Drive mount, leakage-checked dataset prep/verify, smoke-test toggle, `train_layoutlmv3`, `seqeval` + field EM metrics, sample `LayoutLMv3Predictor` + `extract_structured_document` verification, Drive zip export).
-  - Remote inference API bridge: `server/src/act/inference_client/client.py` (stdlib HTTP + Pydantic client, zero `torch`/`paddleocr` imports locally), `server/src/act/inference_server/app.py` (lazy-imported FastAPI server exposing `/health`, `/ocr`, `/predict`, `/extract`), `notebooks/03_colab_inference_api.ipynb`, and `server/tests/test_inference_client.py` (8 lightweight offline tests passing in 2.48s).
+  - Remote inference API bridge: `server/src/act/inference_client/client.py` (stdlib HTTP + Pydantic client, zero `torch`/`paddleocr` imports locally), `server/src/act/inference_client/cli.py` (local CLI reading `ACT_INFERENCE_API_KEY`), `server/src/act/inference_server/app.py` (lazy-imported FastAPI server exposing `/health`, `/ocr`, `/predict`, `/extract`), `notebooks/03_colab_inference_api.ipynb`, and `server/tests/test_inference_client.py` (9 lightweight offline tests passing).
+  - Annotation workflow bridge: `server/src/act/data/annotation.py` (Label Studio XML config for all 57 frozen `labels.json` v1.0.0 entities, OCR JSON → task export, and `labels` + `rectanglelabels` import into validated `TrainingSample`s) with `server/tests/test_annotation.py` (4 lightweight offline tests passing).
+- [x] Annotation pipeline code implemented (Label Studio export/import bridge; tool choice/actual labeling of domain-specific carbon invoices still pending).
 - [ ] Dataset collection finalized (domain-specific carbon invoices still needed; `fuel_bill/` has 252 unlabeled synthetic single-template PNGs).
-- [ ] Annotation pipeline implemented.
 - [ ] Model fine-tuned.
 - [ ] Model evaluated.
 - [ ] Inference pipeline completed.
