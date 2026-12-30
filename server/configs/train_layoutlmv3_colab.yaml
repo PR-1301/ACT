@@ -1,0 +1,31 @@
+# Carbon Bridge / ACT LayoutLMv3 Fine-Tuning Configuration – Google Colab T4 (16 GB VRAM)
+# Preserves server/configs/train_layoutlmv3.yaml (4 GB RTX 3050 profile) untouched.
+# Uses existing frozen server/configs/labels.json v1.0.0 (57 entity types / 115 labels).
+model:
+  base_checkpoint: "microsoft/layoutlmv3-base"
+  apply_ocr: false # External OCR is strictly handled by PaddleOCR
+  max_length: 512
+  doc_stride: 128
+  label_all_tokens: false
+
+data:
+  labels_config: "configs/labels.json"
+  train_dir: "/content/drive/MyDrive/carbon-bridge/datasets/processed/train"
+  val_dir: "/content/drive/MyDrive/carbon-bridge/datasets/processed/val"
+  test_dir: "/content/drive/MyDrive/carbon-bridge/datasets/processed/test"
+  images_root: "/content/drive/MyDrive/carbon-bridge/datasets"
+
+training:
+  output_dir: "/content/drive/MyDrive/carbon-bridge/models/layoutlmv3-act"
+  num_train_epochs: 10
+  per_device_train_batch_size: 4 # Tuned for Colab T4 (16 GB VRAM) with fp16 + grad checkpointing
+  per_device_eval_batch_size: 4
+  gradient_accumulation_steps: 2 # Effective batch size = 8
+  learning_rate: 5.0e-5
+  weight_decay: 0.01
+  warmup_ratio: 0.1
+  fp16: true
+  gradient_checkpointing: true
+  max_grad_norm: 1.0
+  seed: 42
+  save_total_limit: 2

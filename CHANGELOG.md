@@ -12,6 +12,15 @@ All notable changes to ACT (Automated Carbon Tracking) will be documented in thi
 - Added 6 unit tests covering these edge cases (46 total tests passing, 0 warnings).
 
 ### Added
+- Remote AI inference API bridge for Carbon Bridge (zero local `torch`, `paddleocr`, or `fastapi` required on the laptop):
+  - `server/src/act/inference_client/client.py` (`RemoteInferenceConfig`, shared `PageImagePayload` / `OCRRequestPayload` / `PredictRequestPayload` / `HealthResponse`, base64 image helpers, stdlib `urllib.request` `RemoteInferenceClient` with `X-API-Key` support, and `run_ocr_and_extract_locally`).
+  - `server/src/act/inference_server/app.py` (`create_inference_app` lazy-importing FastAPI to expose `/health`, `/ocr`, `/predict`, and `/extract` with constant-time API key verification).
+  - `notebooks/03_colab_inference_api.ipynb` (Colab GPU FastAPI server launcher with Drive checkpoint loading, health check, and optional Cloudflare quick tunnel instructions).
+  - Lightweight offline unit tests in `server/tests/test_inference_client.py` (8 passed in 2.48s, 0 warnings).
+- Google Colab GPU workflow for Carbon Bridge (keeping all heavy AI/ML off the local i7-1255U / 16 GB RAM / no-NVIDIA-GPU laptop while leaving existing `act` modules and `train_layoutlmv3.yaml` unchanged):
+  - `server/configs/train_layoutlmv3_colab.yaml` tuned for Colab T4 (16 GB VRAM: `per_device_train_batch_size: 4`, `gradient_accumulation_steps: 2`, Google Drive paths, `apply_ocr: false`).
+  - `notebooks/01_paddleocr_tuning_and_batch_ocr.ipynb` reusing `act.ocr.PaddleOCREngine` and `act.preprocessing.PreprocessConfig` to benchmark `det_limit_side_len=960`, `1440`, and `1440 + CLAHE` on `fuel_bill/`, save standardized `OCRDocumentResult` JSONs to Drive, and export a zip archive.
+  - `notebooks/02_layoutlmv3_train_eval_export.ipynb` reusing `act.data`, `act.layoutlmv3`, and `act.information_extraction` for GPU check, Drive mount, leakage-checked data verification, smoke-test toggle, fine-tuning, `seqeval` + field exact-match reporting, real-checkpoint `ExtractionResult` verification, and Drive model export with SHA-256 checksum.
 - Structured information extraction module under `server/src/act/information_extraction/` (`reconstructor.py`, `extractor.py`):
   - `compute_union_bbox`, `ReconstructedSpan`, `reconstruct_page_spans`, and `reconstruct_document_spans` (page-isolated span reconstruction, malformed predicted `I-` recovery, model + OCR confidence aggregation).
   - `extract_structured_document`, `extract_from_ocr_and_model`, and `save_extraction_result` producing validated `ExtractionResult` JSON routing all 57 frozen `labels.json` v1.0.0 entities (12 common, 5 visual-row-grouped line-item, 40 per-page activity-specific with `activity_type=None`), flagging low confidence / malformed BIO as `REQUIRES_REVIEW`, conflicting duplicates as `AMBIGUOUS`, preserving every span in `raw_fields`, never inventing missing values, and keeping Scope/emissions decoupled.
