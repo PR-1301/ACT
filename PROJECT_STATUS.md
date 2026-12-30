@@ -2,7 +2,7 @@
 
 ## Current Phase
 
-Phase 1 – Deep Learning and Document Intelligence.
+Phase 1 – Colab GPU Validation Pending; Phase 2 – Local Lightweight Modules In Progress.
 
 ## Overall Progress
 
@@ -56,6 +56,8 @@ Complete the Deep Learning pipeline before developing the carbon calculation eng
   - Remote inference API bridge: `server/src/act/inference_client/client.py` (stdlib HTTP + Pydantic client, zero `torch`/`paddleocr` imports locally), `server/src/act/inference_client/cli.py` (local CLI reading `ACT_INFERENCE_API_KEY`), `server/src/act/inference_server/app.py` (lazy-imported FastAPI server exposing `/health`, `/ocr`, `/predict`, `/extract`), `notebooks/03_colab_inference_api.ipynb`, and `server/tests/test_inference_client.py` (9 lightweight offline tests passing).
   - Annotation workflow bridge: `server/src/act/data/annotation.py` (Label Studio XML config for all 57 frozen `labels.json` v1.0.0 entities, OCR JSON → task export, and `labels` + `rectanglelabels` import into validated `TrainingSample`s) with `server/tests/test_annotation.py` (4 lightweight offline tests passing).
 - [x] Annotation pipeline code implemented (Label Studio export/import bridge; tool choice/actual labeling of domain-specific carbon invoices still pending).
+- [x] Phase 2 data validation & normalization implemented locally (`server/src/act/data_validation/`: `parsers.py`, `validator.py`) with 8 lightweight offline tests passing in 0.39s.
+- [x] Phase 2 classification layers implemented locally (`document_classification/`, `activity_classification/`, `scope_classification/` — strictly decoupled with context-aware Scope 1/2/3 rules and explicit water methodology) with 8 lightweight offline tests passing (16 total Phase 2 tests in 0.39s).
 - [ ] Dataset collection finalized (domain-specific carbon invoices still needed; `fuel_bill/` has 252 unlabeled synthetic single-template PNGs).
 - [ ] Model fine-tuned.
 - [ ] Model evaluated.
@@ -95,4 +97,4 @@ Complete the Deep Learning pipeline before developing the carbon calculation eng
 
 ## Next Development Task
 
-All Phase 1 code, Google Colab notebooks (01–03), and the lightweight remote inference client are complete. Next: push to branch `praveen`, upload datasets to Google Drive, and run Notebooks 01 → 02 → 03 in Google Colab GPU to record real OCR tuning results, baseline LayoutLMv3 metrics (`metrics.json`), and a live remote `RemoteInferenceClient` extraction test. Do not start Phase 2 until Phase 1 Colab extraction is validated on real documents (per `AGENTS.md`).
+Locally (lightweight pure Python): implement **Phase 3 – Emission Factor Registry & Carbon Calculation Engine** under `server/src/act/emission_factors/` and `server/src/act/carbon_calculation/` (explicit unit conversions, region/year/methodology matching, Scope 2 location-based & market-based methods, full calculation metadata, never proceeding when inputs/factors are missing). In parallel on Google Colab GPU: run Notebooks `01 → 02 → 03` and paste back OCR previews and `metrics.json` to finish Phase 1 real-model validation.

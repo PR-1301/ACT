@@ -12,6 +12,15 @@ All notable changes to ACT (Automated Carbon Tracking) will be documented in thi
 - Added 6 unit tests covering these edge cases (46 total tests passing, 0 warnings).
 
 ### Added
+- Phase 2 lightweight classification layers (zero heavy ML deps):
+  - `server/src/act/document_classification/classifier.py` (16 categories + `UNKNOWN`, conflict detection when `second_score >= 0.7` or within `ambiguity_margin`, no Scope field).
+  - `server/src/act/activity_classification/classifier.py` (`ActivityType` enum, field-first classification with low-confidence document fallback marked `requires_review`, no Scope field).
+  - `server/src/act/scope_classification/classifier.py` (context-aware Scope 1/2/3 via `OrganizationalContext`, returning `UNCLASSIFIED` + `requires_review=True` when control/energy/water methodology context is missing, plus auditable manual overrides).
+  - Lightweight offline unit tests in `server/tests/test_classification.py` (16 passed across Phase 2 tests in 0.39s, 0 warnings).
+- Phase 2 lightweight data validation and normalization module under `server/src/act/data_validation/` (`parsers.py`, `validator.py`):
+  - Date parser (ISO, unambiguous DMY/MDY, text months, flags ambiguous numeric dates like `03/04/2026`), US/EU/currency-prefixed number parser, explicit unit alias registry (flags ambiguous `"Units"` unless overridden by approved rule), and ISO 4217 currency normalizer (never guesses bare `"$"`).
+  - `validate_extraction_result` and `compute_duplicate_fingerprint` producing immutable `ValidatedDocumentResult` reports with mandatory field checks, billing-period ordering, `subtotal + tax ≈ total`, line-item math, meter reading reversal/delta checks, duplicate detection, and raw-value preservation.
+  - Lightweight offline tests in `server/tests/test_data_validation.py` (8 passed in 0.39s, 0 warnings).
 - Label Studio annotation workflow bridge (`server/src/act/data/annotation.py`) connecting Notebook 01 OCR JSON outputs to manual annotation of all 57 frozen `labels.json` v1.0.0 entities and back into validated `TrainingSample` JSONLs (`labels` text spans + `rectanglelabels` boxes, skipping unannotated tasks, rejecting unknown labels).
 - Lightweight local remote-inference CLI (`server/src/act/inference_client/cli.py`, `python -m act.inference_client.cli health|extract`) reading `ACT_INFERENCE_API_KEY` from env vars with zero local `torch`/`paddleocr` imports.
 - Offline unit tests in `server/tests/test_annotation.py` and CLI tests in `server/tests/test_inference_client.py` (13 passed in 3.00s, 0 warnings).
