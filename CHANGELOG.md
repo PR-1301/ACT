@@ -12,6 +12,11 @@ All notable changes to ACT (Automated Carbon Tracking) will be documented in thi
 - Added 6 unit tests covering these edge cases (46 total tests passing, 0 warnings).
 
 ### Added
+- Phase 3 lightweight emission factor registry and carbon calculation engine (zero heavy ML deps, no fabricated official emission factors hardcoded):
+  - `server/src/act/emission_factors/registry.py` (`EmissionFactor`, `EmissionFactorQuery`, `EmissionFactorMatch`, `EmissionFactorRegistry` with JSON load/save, duplicate ID rejection, exact region/year/Scope 2 method matching, explicit `allow_global_fallback` warnings, and `AmbiguousEmissionFactorError`).
+  - `server/src/act/carbon_calculation/units.py` (explicit same-dimension unit conversions for energy, volume, mass, distance, emissions, and passenger count; rejects cross-dimension conversions).
+  - `server/src/act/carbon_calculation/calculator.py` (`calculate_emissions`, `calculate_scope2_dual`, `aggregate_emissions` with strict refusal on review-required/unclassified/missing-data/missing-factor/unit-mismatch inputs, exact formula strings, UTC timestamps, and full source provenance).
+  - Offline unit tests in `server/tests/test_carbon_calculation.py` (23 passed across Phase 2–3 tests in 0.53s, 0 warnings).
 - Phase 2 lightweight classification layers (zero heavy ML deps):
   - `server/src/act/document_classification/classifier.py` (16 categories + `UNKNOWN`, conflict detection when `second_score >= 0.7` or within `ambiguity_margin`, no Scope field).
   - `server/src/act/activity_classification/classifier.py` (`ActivityType` enum, field-first classification with low-confidence document fallback marked `requires_review`, no Scope field).

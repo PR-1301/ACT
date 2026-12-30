@@ -2,7 +2,7 @@
 
 ## Current Phase
 
-Phase 1 – Colab GPU Validation Pending; Phase 2 – Local Lightweight Modules In Progress.
+Phase 1 – Colab GPU Validation Pending; Phases 2–3 Local Modules Implemented (Offline-Tested).
 
 ## Overall Progress
 
@@ -58,6 +58,7 @@ Complete the Deep Learning pipeline before developing the carbon calculation eng
 - [x] Annotation pipeline code implemented (Label Studio export/import bridge; tool choice/actual labeling of domain-specific carbon invoices still pending).
 - [x] Phase 2 data validation & normalization implemented locally (`server/src/act/data_validation/`: `parsers.py`, `validator.py`) with 8 lightweight offline tests passing in 0.39s.
 - [x] Phase 2 classification layers implemented locally (`document_classification/`, `activity_classification/`, `scope_classification/` — strictly decoupled with context-aware Scope 1/2/3 rules and explicit water methodology) with 8 lightweight offline tests passing (16 total Phase 2 tests in 0.39s).
+- [x] Phase 3 emission factor registry & carbon calculation engine implemented locally (`emission_factors/registry.py`, `carbon_calculation/units.py`, `carbon_calculation/calculator.py` — no hardcoded official factor values, explicit dimensional unit conversions, Scope 2 location/market dual support, strict refusal guards, traceable aggregation) with 7 lightweight offline tests passing (23 Phase 2–3 tests in 0.53s).
 - [ ] Dataset collection finalized (domain-specific carbon invoices still needed; `fuel_bill/` has 252 unlabeled synthetic single-template PNGs).
 - [ ] Model fine-tuned.
 - [ ] Model evaluated.
@@ -97,4 +98,4 @@ Complete the Deep Learning pipeline before developing the carbon calculation eng
 
 ## Next Development Task
 
-Locally (lightweight pure Python): implement **Phase 3 – Emission Factor Registry & Carbon Calculation Engine** under `server/src/act/emission_factors/` and `server/src/act/carbon_calculation/` (explicit unit conversions, region/year/methodology matching, Scope 2 location-based & market-based methods, full calculation metadata, never proceeding when inputs/factors are missing). In parallel on Google Colab GPU: run Notebooks `01 → 02 → 03` and paste back OCR previews and `metrics.json` to finish Phase 1 real-model validation.
+Choose Phase 4 backend API framework + database (e.g., FastAPI + SQLite for local dev, or check `server/pyproject.toml` before adding dependencies) and integrate the full local pipeline (`loader → RemoteInferenceClient → information_extraction → data_validation → document/activity/scope classification → carbon_calculation`) with async job tracking, plus a real verified emission factor dataset. In parallel on Google Colab GPU: run Notebooks `01 → 02 → 03` and paste back OCR previews and `metrics.json` to close Phase 1 validation.
