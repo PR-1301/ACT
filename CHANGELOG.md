@@ -5,6 +5,7 @@ All notable changes to ACT (Automated Carbon Tracking) will be documented in thi
 ## [Unreleased]
 
 ### Fixed
+- Fixed Colab Python 3.13 install hang in `notebooks/01_paddleocr_tuning_and_batch_ocr.ipynb` and `notebooks/03_colab_inference_api.ipynb` (select `numpy>=2.0,<3.0` on Python 3.13+ instead of compiling `numpy<2.0` from source, keep `numpy>=1.26,<2.0` on Python `<3.13`, use `--prefer-binary --progress-bar off` with a 300s timeout, and catch `TimeoutExpired` on `paddlepaddle-gpu` fallback). Cleared stale `KeyboardInterrupt` run outputs and restored canonical top-level notebook metadata ordering in Notebook `01`.
 - Replaced deprecated `import fitz` with `import pymupdf` in `server/src/act/document_processing/loader.py` and `server/tests/test_document_processing.py` (clears `FutureWarning`).
 - Composited transparent images (`RGBA`, `LA`, `PA`, and palette `P` with transparency) onto a white background before converting to RGB in `loader.py` and `server/src/act/preprocessing/image.py`.
 - Added explicit `pdf.needs_pass` check for password-protected PDFs and wrapped `Image.DecompressionBombError` in `DocumentProcessingError` in `loader.py`.

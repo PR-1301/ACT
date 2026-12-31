@@ -2,24 +2,24 @@
 
 ## Current Phase
 
-Phase 1 – Colab GPU Validation Pending; Phases 2–3 Local Modules Implemented (Offline-Tested).
+Phase 1 – Model Training & Evaluation Pending (Code Implemented for Phases 1–3, Offline-Tested).
 
 ## Overall Progress
 
-Project planning and architecture definition.
+Core modular Python code for Phases 1, 2, and 3 is implemented and offline-tested. No fine-tuned LayoutLMv3 checkpoint, domain-specific carbon invoice annotations, real emission factor dataset, backend API/DB (Phase 4), frontend UI (Phase 5), or auth/deployment (Phase 6) exist yet.
 
 ## Confirmed Technical Direction
 
-- OCR: PaddleOCR
-- Document understanding: LayoutLMv3
+- OCR: PaddleOCR (`paddleocr==2.10.0`, CPU wheel locally; `use_gpu` auto-detected in Colab)
+- Document understanding: LayoutLMv3 (`microsoft/layoutlmv3-base`)
 - Framework: PyTorch
 - Model task: Token Classification
-- Label format: BIO
-- Frontend: React + Vite
+- Label format: BIO (`labels.json` v1.0.0 frozen at 57 entity types / 115 labels)
+- Frontend: React + Vite (scaffold only)
 
 ## Current Development Focus
 
-Complete the Deep Learning pipeline before developing the carbon calculation engine and full application integration.
+Complete and validate Phase 1 (Colab/GPU PaddleOCR tuning on `fuel_bill/`, LayoutLMv3 fine-tuning + evaluation on `processed/`, and real-world extraction verification) before integrating Phases 4–6.
 
 ## Completed Tasks
 
@@ -45,8 +45,12 @@ Complete the Deep Learning pipeline before developing the carbon calculation eng
 - [x] PaddleOCR wrapper implemented (`server/src/act/ocr/paddle_ocr.py`) with CPU-safe defaults (`use_gpu=False`, `enable_mkldnn=False`), `drop_score` mapped from `min_confidence`, configurable `det_limit_side_len`, `[None]`/empty page handling, line grouping before sorting, degenerate box filtering, inverse coordinate mapping, and JSON persistence.
 - [x] Real one-image PaddleOCR inference verified (`paddleocr 2.10.0` + `paddlepaddle 3.3.1`, `enable_mkldnn=False`) on `fuel_bill/receipt_001.png` and saved as `server/tests/fixtures/paddleocr_raw_sample.json`.
 - [x] Dataset pipeline implemented under `server/src/act/data/` (`samples.py`, `split.py`, `converters.py`, `dataset.py`, `prepare.py`) keeping `server/configs/labels.json` v1.0.0 frozen at 57 entity types / 115 labels.
-- [x] Processed deduplicated, leakage-checked BIO JSONL splits generated under `server/src/datasets/processed/` (`train`: 1,351 docs, `val`: 161 docs, `test`: 444 docs; `has_leakage: false`; 17 exact-image duplicates removed across SROIE2019 and CORD-1000).
-- [x] Unit tests for schemas, document processing, preprocessing, OCR, data, LayoutLMv3, and information extraction passing (`server/tests/`, 99 passed, 0 warnings).
+- [x] Processed deduplicated, leakage-checked BIO JSONL splits generated locally under `server/src/datasets/processed/` (`has_leakage: false`; reproduced via `python -m act.data.prepare` on 2026-12-31):
+  - `train`: 1,351 docs (`798` `cord-1000`, `553` `sroie2019`), 83,640 tokens (`25.09%` labeled); SROIE unmatched: `{address: 33, company: 17, date: 7, total: 2}`
+  - `val`: 161 docs (`100` `cord-1000`, `61` `sroie2019`), 9,003 tokens (`25.44%` labeled); SROIE unmatched: `{address: 4, date: 1}`
+  - `test`: 444 docs (`100` `cord-1000`, `344` `sroie2019`), 41,673 tokens (`17.19%` labeled); SROIE unmatched: `{address: 19, company: 13, date: 12, total: 1}`
+- [x] Colab Notebooks `01` and `03` Step 4 fixed for Python 3.13+ (`numpy>=2.0,<3.0` on 3.13+ instead of hanging on `numpy<2.0` source build, `--prefer-binary`, visible pip output, install timeout; stale `KeyboardInterrupt` outputs cleared from Notebook `01`).
+- [x] Latest local full test run (`server/.venv/bin/pytest -q server/tests`): `134 passed, 1 failed` — sole failure is `test_inference_client.py::TestRemoteInferenceClient::test_real_loopback_http_roundtrip` caused by sandbox `http_proxy` intercepting `127.0.0.1` (HTTP 400 `Direct IP access is not allowed`).
 - [x] LayoutLMv3 pipeline implemented under `server/src/act/layoutlmv3/` (`config.py`, `model.py`, `evaluate.py`, `train.py`, `infer.py`) with `apply_ocr=False` enforcement, CPU/GPU `fp16` fallback, sliding-window training/inference, `seqeval` + field/document exact-match metrics, best-checkpoint test evaluation, and checkpoint pruning.
 - [x] BIO span reconstruction and structured extraction implemented under `server/src/act/information_extraction/` (`reconstructor.py`, `extractor.py`) producing validated `ExtractionResult` JSON with union bboxes, model/OCR review flags, row-grouped line items, per-page activity records (`activity_type=None`), and full `raw_fields` provenance (no invented values, no normalization, no Scope assignment).
 - [x] Google Colab GPU workflow prepared for Carbon Bridge (preserving local i7-1255U / 16 GB RAM / no-NVIDIA-GPU laptop for lightweight work only):
@@ -89,13 +93,22 @@ Complete the Deep Learning pipeline before developing the carbon calculation eng
 - Dataset size and domain-specific invoice sources not finalized (`SROIE2019`/`cord-1000` are retail receipts; `fuel_bill/` contains 252 unlabeled synthetic single-template receipts).
 - At `det_limit_side_len=960`, PaddleOCR on `fuel_bill/receipt_001.png` (660×1348 dot-matrix) produced minor recognition errors (e.g., `VOLUME LTR]:4.831` instead of `VOLUME (LTR) : 4.83 lt`, `DATE:2026-01-0107:00`, `RECEIPT N0:5409`, `Ep Madurai`); higher `det_limit_side_len` or contrast enhancement should be evaluated before weak-labeling.
 - Annotation tool not finalized.
-- GPU VRAM is 4 GB (RTX 3050 A Laptop GPU); training config uses batch size 1, gradient accumulation 8, fp16, and gradient checkpointing.
-- Primary development laptop has Intel Core i7-1255U, 16 GB RAM, Intel Iris Xe Graphics, and no dedicated NVIDIA GPU — all heavy AI/ML workloads (PaddleOCR tuning/batches, LayoutLMv3 training/evaluation/inference) run exclusively on Google Colab GPU (or hosted GPU API), not locally.
-- Final backend framework not finalized.
+- GPU workstation laptop: NVIDIA GeForce RTX 3050 A Laptop GPU (4 GB VRAM); `server/configs/train_layoutlmv3.yaml` uses batch size 1, gradient accumulation 8, fp16, and gradient checkpointing.
+- Teammate laptop: Intel Core i7-1255U, 16 GB RAM, Intel Iris Xe Graphics (no dedicated NVIDIA GPU); Google Colab T4 GPU notebooks (`notebooks/01–03`) offload heavy OCR tuning, LayoutLMv3 training/eval, and optional hosted inference.
+- Google Colab currently runs Python `3.13.18` by default; `paddlepaddle-gpu` wheels may be unavailable on 3.13 / CUDA 13.0 (falling back to CPU `paddlepaddle`). Notebooks `01` and `03` use `numpy>=2.0,<3.0` on Python 3.13+ and `numpy>=1.26,<2.0` on Python `<3.13`. **Untested:** `paddleocr==2.10.0` + `numpy>=2.0` has not yet been verified live inside Colab Python 3.13.
+- Notebook repo URL currently points to `https://github.com/PRAVEEN-D194/Carbon-IQ.git` (`branch: praveen`); confirm alignment if both teammates push to different remotes/branches.
+- Final backend framework not finalized (`server/src/main.py` empty).
 - Database not finalized.
-- Final emission factor sources not finalized.
+- Final emission factor sources not finalized (Phase 3 registry intentionally ships empty with no fabricated factors).
 - Production deployment strategy not finalized.
+
+## Baseline Model Metrics (To Be Recorded)
+
+| Run | Environment | Best Epoch | Precision (`seqeval`) | Recall (`seqeval`) | F1 (`seqeval`) | Token Acc | Field EM | Doc EM | Notes |
+|---|---|---:|---:|---:|---:|---:|---:|---:|---|
+| Smoke test (2 epochs, 64/32) | Pending | — | — | — | — | — | — | — | Verify end-to-end training & export |
+| Full baseline (10 epochs, SROIE+CORD) | Pending | — | — | — | — | — | — | — | 10 of 57 ACT entity types covered |
 
 ## Next Development Task
 
-Choose Phase 4 backend API framework + database (e.g., FastAPI + SQLite for local dev, or check `server/pyproject.toml` before adding dependencies) and integrate the full local pipeline (`loader → RemoteInferenceClient → information_extraction → data_validation → document/activity/scope classification → carbon_calculation`) with async job tracking, plus a real verified emission factor dataset. In parallel on Google Colab GPU: run Notebooks `01 → 02 → 03` and paste back OCR previews and `metrics.json` to close Phase 1 validation.
+Run Google Colab Notebooks `01 → 02 → 03` (using the Python 3.13-fixed install cells) to tune PaddleOCR on `fuel_bill/`, fine-tune LayoutLMv3 on `processed/` (smoke test first, then 10 epochs), record `seqeval` precision/recall/F1 + field exact match metrics, and verify end-to-end extraction. In parallel, collect/annotate real domain-specific carbon invoices via Label Studio (`act/data/annotation.py`) and prepare a verified emission factor dataset before starting Phase 4 backend API/DB integration.
