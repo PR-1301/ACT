@@ -12,6 +12,43 @@ All notable changes to ACT (Automated Carbon Tracking) will be documented in thi
 - Added 6 unit tests covering these edge cases (46 total tests passing, 0 warnings).
 
 ### Added
+- Phase 3 lightweight emission factor registry and carbon calculation engine (zero heavy ML deps, no fabricated official emission factors hardcoded):
+  - `server/src/act/emission_factors/registry.py` (`EmissionFactor`, `EmissionFactorQuery`, `EmissionFactorMatch`, `EmissionFactorRegistry` with JSON load/save, duplicate ID rejection, exact region/year/Scope 2 method matching, explicit `allow_global_fallback` warnings, and `AmbiguousEmissionFactorError`).
+  - `server/src/act/carbon_calculation/units.py` (explicit same-dimension unit conversions for energy, volume, mass, distance, emissions, and passenger count; rejects cross-dimension conversions).
+  - `server/src/act/carbon_calculation/calculator.py` (`calculate_emissions`, `calculate_scope2_dual`, `aggregate_emissions` with strict refusal on review-required/unclassified/missing-data/missing-factor/unit-mismatch inputs, exact formula strings, UTC timestamps, and full source provenance).
+  - Offline unit tests in `server/tests/test_carbon_calculation.py` (23 passed across Phase 2–3 tests in 0.53s, 0 warnings).
+- Phase 2 lightweight classification layers (zero heavy ML deps):
+  - `server/src/act/document_classification/classifier.py` (16 categories + `UNKNOWN`, conflict detection when `second_score >= 0.7` or within `ambiguity_margin`, no Scope field).
+  - `server/src/act/activity_classification/classifier.py` (`ActivityType` enum, field-first classification with low-confidence document fallback marked `requires_review`, no Scope field).
+  - `server/src/act/scope_classification/classifier.py` (context-aware Scope 1/2/3 via `OrganizationalContext`, returning `UNCLASSIFIED` + `requires_review=True` when control/energy/water methodology context is missing, plus auditable manual overrides).
+  - Lightweight offline unit tests in `server/tests/test_classification.py` (16 passed across Phase 2 tests in 0.39s, 0 warnings).
+- Phase 2 lightweight data validation and normalization module under `server/src/act/data_validation/` (`parsers.py`, `validator.py`):
+  - Date parser (ISO, unambiguous DMY/MDY, text months, flags ambiguous numeric dates like `03/04/2026`), US/EU/currency-prefixed number parser, explicit unit alias registry (flags ambiguous `"Units"` unless overridden by approved rule), and ISO 4217 currency normalizer (never guesses bare `"$"`).
+  - `validate_extraction_result` and `compute_duplicate_fingerprint` producing immutable `ValidatedDocumentResult` reports with mandatory field checks, billing-period ordering, `subtotal + tax ≈ total`, line-item math, meter reading reversal/delta checks, duplicate detection, and raw-value preservation.
+  - Lightweight offline tests in `server/tests/test_data_validation.py` (8 passed in 0.39s, 0 warnings).
+- Label Studio annotation workflow bridge (`server/src/act/data/annotation.py`) connecting Notebook 01 OCR JSON outputs to manual annotation of all 57 frozen `labels.json` v1.0.0 entities and back into validated `TrainingSample` JSONLs (`labels` text spans + `rectanglelabels` boxes, skipping unannotated tasks, rejecting unknown labels).
+- Lightweight local remote-inference CLI (`server/src/act/inference_client/cli.py`, `python -m act.inference_client.cli health|extract`) reading `ACT_INFERENCE_API_KEY` from env vars with zero local `torch`/`paddleocr` imports.
+- Offline unit tests in `server/tests/test_annotation.py` and CLI tests in `server/tests/test_inference_client.py` (13 passed in 3.00s, 0 warnings).
+- Remote AI inference API bridge for Carbon Bridge (zero local `torch`, `paddleocr`, or `fastapi` required on the laptop):
+  - `server/src/act/inference_client/client.py` (`RemoteInferenceConfig`, shared `PageImagePayload` / `OCRRequestPayload` / `PredictRequestPayload` / `HealthResponse`, base64 image helpers, stdlib `urllib.request` `RemoteInferenceClient` with `X-API-Key` support, and `run_ocr_and_extract_locally`).
+  - `server/src/act/inference_server/app.py` (`create_inference_app` lazy-importing FastAPI to expose `/health`, `/ocr`, `/predict`, and `/extract` with constant-time API key verification).
+  - `notebooks/03_colab_inference_api.ipynb` (Colab GPU FastAPI server launcher with Drive checkpoint loading, health check, and optional Cloudflare quick tunnel instructions).
+  - Lightweight offline unit tests in `server/tests/test_inference_client.py` (8 passed in 2.48s, 0 warnings).
+- Google Colab GPU workflow for Carbon Bridge (keeping all heavy AI/ML off the local i7-1255U / 16 GB RAM / no-NVIDIA-GPU laptop while leaving existing `act` modules and `train_layoutlmv3.yaml` unchanged):
+  - `server/configs/train_layoutlmv3_colab.yaml` tuned for Colab T4 (16 GB VRAM: `per_device_train_batch_size: 4`, `gradient_accumulation_steps: 2`, Google Drive paths, `apply_ocr: false`).
+  - `notebooks/01_paddleocr_tuning_and_batch_ocr.ipynb` reusing `act.ocr.PaddleOCREngine` and `act.preprocessing.PreprocessConfig` to benchmark `det_limit_side_len=960`, `1440`, and `1440 + CLAHE` on `fuel_bill/`, save standardized `OCRDocumentResult` JSONs to Drive, and export a zip archive.
+  - `notebooks/02_layoutlmv3_train_eval_export.ipynb` reusing `act.data`, `act.layoutlmv3`, and `act.information_extraction` for GPU check, Drive mount, leakage-checked data verification, smoke-test toggle, fine-tuning, `seqeval` + field exact-match reporting, real-checkpoint `ExtractionResult` verification, and Drive model export with SHA-256 checksum.
+- Structured information extraction module under `server/src/act/information_extraction/` (`reconstructor.py`, `extractor.py`):
+  - `compute_union_bbox`, `ReconstructedSpan`, `reconstruct_page_spans`, and `reconstruct_document_spans` (page-isolated span reconstruction, malformed predicted `I-` recovery, model + OCR confidence aggregation).
+  - `extract_structured_document`, `extract_from_ocr_and_model`, and `save_extraction_result` producing validated `ExtractionResult` JSON routing all 57 frozen `labels.json` v1.0.0 entities (12 common, 5 visual-row-grouped line-item, 40 per-page activity-specific with `activity_type=None`), flagging low confidence / malformed BIO as `REQUIRES_REVIEW`, conflicting duplicates as `AMBIGUOUS`, preserving every span in `raw_fields`, never inventing missing values, and keeping Scope/emissions decoupled.
+- Offline unit tests in `server/tests/test_information_extraction.py` (99 total tests passing across `server/tests/`, 0 warnings).
+- LayoutLMv3 pipeline under `server/src/act/layoutlmv3/` (`config.py`, `model.py`, `evaluate.py`, `train.py`, `infer.py`):
+  - Pydantic YAML config loader matching `server/configs/train_layoutlmv3.yaml` (`apply_ocr=False` strictly enforced) with automatic CPU/GPU runtime device and `fp16` fallback.
+  - Processor/model loading, frozen `labels.json` checkpoint snapshotting, and `save_total_limit` checkpoint pruning.
+  - Pure-Python `seqeval` entity-level precision/recall/F1, token/entity accuracy, field exact match, and document exact match evaluation (`evaluate.py`), plus malformed predicted `I-` handling.
+  - Pure PyTorch fine-tuning loop (`train.py`) supporting sliding-window expansion, `AdamW` weight-decay grouping, linear warmup/decay, gradient accumulation, gradient clipping, AMP `GradScaler`, and best-checkpoint restoration before test evaluation.
+  - Token classification inference (`infer.py`) with first-subword, highest-confidence sliding-window merging (`merge_window_word_predictions`) and `WordPrediction` / `PagePrediction` / `DocumentPrediction` schemas.
+- Offline unit tests in `server/tests/test_layoutlmv3.py` (90 total tests passing across `server/tests/`, 0 warnings).
 - Dataset pipeline under `server/src/act/data/` (`samples.py`, `split.py`, `converters.py`, `dataset.py`, `prepare.py`) targeting frozen `server/configs/labels.json` v1.0.0 (57 entity types / 115 labels; `REFRIGERANT_*` and `STEAM_UNIT` deferred):
   - `TrainingSample` Pydantic schema with BIO transition validation and JSONL read/write helpers.
   - `SROIE2019` converter (document-level entity alignment with comma-safe box parsing and bottom-up `TOTAL_AMOUNT` matching including alpha-prefixed currency tokens like `RM9.00`; unmatched entities tracked per sample).

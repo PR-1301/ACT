@@ -2,7 +2,7 @@
 
 ## Current Phase
 
-Phase 1 – Deep Learning and Document Intelligence.
+Phase 1 – Colab GPU Validation Pending; Phases 2–3 Local Modules Implemented (Offline-Tested).
 
 ## Overall Progress
 
@@ -46,10 +46,20 @@ Complete the Deep Learning pipeline before developing the carbon calculation eng
 - [x] Real one-image PaddleOCR inference verified (`paddleocr 2.10.0` + `paddlepaddle 3.3.1`, `enable_mkldnn=False`) on `fuel_bill/receipt_001.png` and saved as `server/tests/fixtures/paddleocr_raw_sample.json`.
 - [x] Dataset pipeline implemented under `server/src/act/data/` (`samples.py`, `split.py`, `converters.py`, `dataset.py`, `prepare.py`) keeping `server/configs/labels.json` v1.0.0 frozen at 57 entity types / 115 labels.
 - [x] Processed deduplicated, leakage-checked BIO JSONL splits generated under `server/src/datasets/processed/` (`train`: 1,351 docs, `val`: 161 docs, `test`: 444 docs; `has_leakage: false`; 17 exact-image duplicates removed across SROIE2019 and CORD-1000).
-- [x] Unit tests for schemas, document processing, preprocessing, OCR, and data passing (`server/tests/`, 78 passed, 0 warnings).
+- [x] Unit tests for schemas, document processing, preprocessing, OCR, data, LayoutLMv3, and information extraction passing (`server/tests/`, 99 passed, 0 warnings).
+- [x] LayoutLMv3 pipeline implemented under `server/src/act/layoutlmv3/` (`config.py`, `model.py`, `evaluate.py`, `train.py`, `infer.py`) with `apply_ocr=False` enforcement, CPU/GPU `fp16` fallback, sliding-window training/inference, `seqeval` + field/document exact-match metrics, best-checkpoint test evaluation, and checkpoint pruning.
+- [x] BIO span reconstruction and structured extraction implemented under `server/src/act/information_extraction/` (`reconstructor.py`, `extractor.py`) producing validated `ExtractionResult` JSON with union bboxes, model/OCR review flags, row-grouped line items, per-page activity records (`activity_type=None`), and full `raw_fields` provenance (no invented values, no normalization, no Scope assignment).
+- [x] Google Colab GPU workflow prepared for Carbon Bridge (preserving local i7-1255U / 16 GB RAM / no-NVIDIA-GPU laptop for lightweight work only):
+  - `server/configs/train_layoutlmv3_colab.yaml` (T4 16 GB VRAM profile: batch 4, grad accum 2, Drive paths, `apply_ocr=false`).
+  - `notebooks/01_paddleocr_tuning_and_batch_ocr.ipynb` (Drive mount, PaddleOCR 2.10.0 tuning benchmark on `fuel_bill/`, batch OCR JSON export).
+  - `notebooks/02_layoutlmv3_train_eval_export.ipynb` (GPU check, Drive mount, leakage-checked dataset prep/verify, smoke-test toggle, `train_layoutlmv3`, `seqeval` + field EM metrics, sample `LayoutLMv3Predictor` + `extract_structured_document` verification, Drive zip export).
+  - Remote inference API bridge: `server/src/act/inference_client/client.py` (stdlib HTTP + Pydantic client, zero `torch`/`paddleocr` imports locally), `server/src/act/inference_client/cli.py` (local CLI reading `ACT_INFERENCE_API_KEY`), `server/src/act/inference_server/app.py` (lazy-imported FastAPI server exposing `/health`, `/ocr`, `/predict`, `/extract`), `notebooks/03_colab_inference_api.ipynb`, and `server/tests/test_inference_client.py` (9 lightweight offline tests passing).
+  - Annotation workflow bridge: `server/src/act/data/annotation.py` (Label Studio XML config for all 57 frozen `labels.json` v1.0.0 entities, OCR JSON → task export, and `labels` + `rectanglelabels` import into validated `TrainingSample`s) with `server/tests/test_annotation.py` (4 lightweight offline tests passing).
+- [x] Annotation pipeline code implemented (Label Studio export/import bridge; tool choice/actual labeling of domain-specific carbon invoices still pending).
+- [x] Phase 2 data validation & normalization implemented locally (`server/src/act/data_validation/`: `parsers.py`, `validator.py`) with 8 lightweight offline tests passing in 0.39s.
+- [x] Phase 2 classification layers implemented locally (`document_classification/`, `activity_classification/`, `scope_classification/` — strictly decoupled with context-aware Scope 1/2/3 rules and explicit water methodology) with 8 lightweight offline tests passing (16 total Phase 2 tests in 0.39s).
+- [x] Phase 3 emission factor registry & carbon calculation engine implemented locally (`emission_factors/registry.py`, `carbon_calculation/units.py`, `carbon_calculation/calculator.py` — no hardcoded official factor values, explicit dimensional unit conversions, Scope 2 location/market dual support, strict refusal guards, traceable aggregation) with 7 lightweight offline tests passing (23 Phase 2–3 tests in 0.53s).
 - [ ] Dataset collection finalized (domain-specific carbon invoices still needed; `fuel_bill/` has 252 unlabeled synthetic single-template PNGs).
-- [ ] Annotation pipeline implemented.
-- [ ] Training pipeline implemented.
 - [ ] Model fine-tuned.
 - [ ] Model evaluated.
 - [ ] Inference pipeline completed.
@@ -57,11 +67,11 @@ Complete the Deep Learning pipeline before developing the carbon calculation eng
 
 ## Pending Tasks
 
-1. Finalize document type taxonomy and collect/select domain-specific carbon invoice datasets (evaluating `IDSEM` and `invoice-extraction-benchmark` alongside local `SROIE2019`/`cord-1000` and unlabeled `fuel_bill/`).
-2. Tune/verify PaddleOCR settings (e.g., `det_limit_side_len=1440` or `enhance_contrast=True`) on low-contrast dot-matrix `fuel_bill/` receipts.
-3. Build LayoutLMv3 fine-tuning, evaluation (`seqeval` + exact match), and inference pipeline (`server/src/act/layoutlmv3/`).
-4. Implement BIO span reconstruction & structured extraction (`server/src/act/information_extraction/`).
-5. Evaluate field-level extraction performance and validate structured extraction end-to-end.
+1. Push the Colab notebooks, config, and inference API bridge to branch `praveen`, and upload datasets (`processed/`, `SROIE2019/`, `cord-1000/`, `fuel_bill/`) to Google Drive under `MyDrive/carbon-bridge/datasets/`.
+2. Execute `notebooks/01_paddleocr_tuning_and_batch_ocr.ipynb` in Google Colab to tune PaddleOCR (`det_limit_side_len=960` vs `1440` vs `1440 + CLAHE`) on dot-matrix `fuel_bill/` receipts.
+3. Execute `notebooks/02_layoutlmv3_train_eval_export.ipynb` in Google Colab (T4 GPU) — smoke test first, then full 10-epoch run — and record baseline `seqeval` F1 and field exact match.
+4. Execute `notebooks/03_colab_inference_api.ipynb` in Google Colab to verify live remote calls from the local laptop via `RemoteInferenceClient` (without loading models locally).
+5. Finalize document type taxonomy and collect/annotate domain-specific carbon invoice datasets (electricity, fuel, gas, steam, water, freight, waste, materials).
 
 ## Known Decisions
 
@@ -80,6 +90,7 @@ Complete the Deep Learning pipeline before developing the carbon calculation eng
 - At `det_limit_side_len=960`, PaddleOCR on `fuel_bill/receipt_001.png` (660×1348 dot-matrix) produced minor recognition errors (e.g., `VOLUME LTR]:4.831` instead of `VOLUME (LTR) : 4.83 lt`, `DATE:2026-01-0107:00`, `RECEIPT N0:5409`, `Ep Madurai`); higher `det_limit_side_len` or contrast enhancement should be evaluated before weak-labeling.
 - Annotation tool not finalized.
 - GPU VRAM is 4 GB (RTX 3050 A Laptop GPU); training config uses batch size 1, gradient accumulation 8, fp16, and gradient checkpointing.
+- Primary development laptop has Intel Core i7-1255U, 16 GB RAM, Intel Iris Xe Graphics, and no dedicated NVIDIA GPU — all heavy AI/ML workloads (PaddleOCR tuning/batches, LayoutLMv3 training/evaluation/inference) run exclusively on Google Colab GPU (or hosted GPU API), not locally.
 - Final backend framework not finalized.
 - Database not finalized.
 - Final emission factor sources not finalized.
@@ -87,4 +98,4 @@ Complete the Deep Learning pipeline before developing the carbon calculation eng
 
 ## Next Development Task
 
-Implement LayoutLMv3 model loading, fine-tuning, evaluation (`seqeval` + field-level exact match), and inference under `server/src/act/layoutlmv3/` (with hardware-aware CPU/GPU config fallback alongside the 4 GB VRAM RTX 3050 profile in `server/configs/train_layoutlmv3.yaml`), followed by BIO span reconstruction under `server/src/act/information_extraction/`.
+Choose Phase 4 backend API framework + database (e.g., FastAPI + SQLite for local dev, or check `server/pyproject.toml` before adding dependencies) and integrate the full local pipeline (`loader → RemoteInferenceClient → information_extraction → data_validation → document/activity/scope classification → carbon_calculation`) with async job tracking, plus a real verified emission factor dataset. In parallel on Google Colab GPU: run Notebooks `01 → 02 → 03` and paste back OCR previews and `metrics.json` to close Phase 1 validation.
