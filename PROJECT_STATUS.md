@@ -19,7 +19,7 @@ Baseline `microsoft/layoutlmv3-base` token classification model fine-tuned and e
 
 ## Current Development Focus
 
-Complete and validate Phase 1 (Colab/GPU PaddleOCR tuning on `fuel_bill/`, LayoutLMv3 fine-tuning + evaluation on `processed/`, and real-world extraction verification) before integrating Phases 4–6.
+Baseline retail-receipt LayoutLMv3 (`SROIE2019` + `CORD-1000`, `0.9350` test F1) and the live end-to-end demo (`act.demo`) are complete. Focus now shifts to tuning `fuel_bill/` OCR & `KEY:VALUE` splitting, annotating real carbon-domain invoices (fuel, electricity, gas, steam, water, freight, waste, materials), and acquiring verified official emission factors before integrating Phases 4–6.
 
 ## Completed Tasks
 
@@ -50,7 +50,7 @@ Complete and validate Phase 1 (Colab/GPU PaddleOCR tuning on `fuel_bill/`, Layou
   - `val`: 161 docs (`100` `cord-1000`, `61` `sroie2019`), 9,003 tokens (`25.44%` labeled); SROIE unmatched: `{address: 4, date: 1}`
   - `test`: 444 docs (`100` `cord-1000`, `344` `sroie2019`), 41,673 tokens (`17.19%` labeled); SROIE unmatched: `{address: 19, company: 13, date: 12, total: 1}`
 - [x] Colab Notebooks `01` and `03` Step 4 fixed for Python 3.13+ (`numpy>=2.0,<3.0` on 3.13+ instead of hanging on `numpy<2.0` source build, `--prefer-binary`, visible pip output, install timeout; stale `KeyboardInterrupt` outputs cleared from Notebook `01`).
-- [x] Latest local full test run (`server/.venv/bin/pytest -q server/tests`): `134 passed, 1 failed` — sole failure is `test_inference_client.py::TestRemoteInferenceClient::test_real_loopback_http_roundtrip` caused by sandbox `http_proxy` intercepting `127.0.0.1` (HTTP 400 `Direct IP access is not allowed`).
+- [x] Latest local full test run (`server/.venv/bin/pytest -q server/tests`, 2027-01-01): `137 passed, 1 failed` (`138` total, `3.51s`) — sole failure is `test_inference_client.py::TestRemoteInferenceClient::test_real_loopback_http_roundtrip` caused by sandbox `http_proxy` intercepting `127.0.0.1` (HTTP 400 `Direct IP access is not allowed`).
 - [x] LayoutLMv3 pipeline implemented under `server/src/act/layoutlmv3/` (`config.py`, `model.py`, `evaluate.py`, `train.py`, `infer.py`) with `apply_ocr=False` enforcement, CPU/GPU `fp16` fallback, sliding-window training/inference, `seqeval` + field/document exact-match metrics, best-checkpoint test evaluation, and checkpoint pruning.
 - [x] BIO span reconstruction and structured extraction implemented under `server/src/act/information_extraction/` (`reconstructor.py`, `extractor.py`) producing validated `ExtractionResult` JSON with union bboxes, model/OCR review flags, row-grouped line items, per-page activity records (`activity_type=None`), and full `raw_fields` provenance (no invented values, no normalization, no Scope assignment).
 - [x] Google Colab GPU workflow prepared for Carbon Bridge (preserving local i7-1255U / 16 GB RAM / no-NVIDIA-GPU laptop for lightweight work only):
@@ -77,11 +77,11 @@ Complete and validate Phase 1 (Colab/GPU PaddleOCR tuning on `fuel_bill/`, Layou
 
 ## Pending Tasks
 
-1. Push the Colab notebooks, config, and inference API bridge to branch `praveen`, and upload datasets (`processed/`, `SROIE2019/`, `cord-1000/`, `fuel_bill/`) to Google Drive under `MyDrive/carbon-bridge/datasets/`.
-2. Execute `notebooks/01_paddleocr_tuning_and_batch_ocr.ipynb` in Google Colab to tune PaddleOCR (`det_limit_side_len=960` vs `1440` vs `1440 + CLAHE`) on dot-matrix `fuel_bill/` receipts.
-3. Execute `notebooks/02_layoutlmv3_train_eval_export.ipynb` in Google Colab (T4 GPU) — smoke test first, then full 10-epoch run — and record baseline `seqeval` F1 and field exact match.
-4. Execute `notebooks/03_colab_inference_api.ipynb` in Google Colab to verify live remote calls from the local laptop via `RemoteInferenceClient` (without loading models locally).
-5. Finalize document type taxonomy and collect/annotate domain-specific carbon invoice datasets (electricity, fuel, gas, steam, water, freight, waste, materials).
+1. Tune PaddleOCR on `fuel_bill/` (`det_limit_side_len=1440` + CLAHE) and handle glued `KEY:VALUE` tokens (e.g., `AMOUNT:500.00`, `DATE:2026-01-0107:00`) via Colab Notebook `01` or local CLI.
+2. Share `server/models/layoutlmv3-act/` (`485 MB`, gitignored) with teammate (e.g., Hugging Face Hub private repo or Google Drive) so both laptops can run `python -m act.demo`.
+3. Optionally re-run Colab Notebook `02` (T4 GPU) for faster future re-training once domain-specific invoices are added *(baseline `SROIE2019` + `CORD-1000` run is already completed locally on RTX 3050 A)*.
+4. Execute `notebooks/03_colab_inference_api.ipynb` in Google Colab if remote GPU inference is needed for the CPU-only teammate laptop.
+5. Finalize document type taxonomy, collect/annotate real domain-specific carbon invoices (electricity, fuel, gas, steam, water, freight, waste, materials), and prepare a verified emission factor dataset.
 
 ## Known Decisions
 
@@ -99,7 +99,7 @@ Complete and validate Phase 1 (Colab/GPU PaddleOCR tuning on `fuel_bill/`, Layou
 - Dataset size and domain-specific invoice sources not finalized (`SROIE2019`/`cord-1000` are retail receipts; `fuel_bill/` contains 252 unlabeled synthetic single-template receipts).
 - At `det_limit_side_len=960`, PaddleOCR on `fuel_bill/receipt_001.png` (660×1348 dot-matrix) produced minor recognition errors (e.g., `VOLUME LTR]:4.831` instead of `VOLUME (LTR) : 4.83 lt`, `DATE:2026-01-0107:00`, `RECEIPT N0:5409`, `Ep Madurai`); higher `det_limit_side_len` or contrast enhancement should be evaluated before weak-labeling.
 - Annotation tool not finalized.
-- GPU workstation laptop: NVIDIA GeForce RTX 3050 A Laptop GPU (4 GB VRAM); `server/configs/train_layoutlmv3.yaml` uses batch size 1, gradient accumulation 8, fp16, and gradient checkpointing.
+- GPU workstation laptop: NVIDIA GeForce RTX 3050 A Laptop GPU (4 GB VRAM); `server/configs/train_layoutlmv3.yaml` uses batch size 1, gradient accumulation 8, fp16, and `gradient_checkpointing: false`.
 - Teammate laptop: Intel Core i7-1255U, 16 GB RAM, Intel Iris Xe Graphics (no dedicated NVIDIA GPU); Google Colab T4 GPU notebooks (`notebooks/01–03`) offload heavy OCR tuning, LayoutLMv3 training/eval, and optional hosted inference.
 - Google Colab currently runs Python `3.13.18` by default; `paddlepaddle-gpu` wheels may be unavailable on 3.13 / CUDA 13.0 (falling back to CPU `paddlepaddle`). Notebooks `01` and `03` use `numpy>=2.0,<3.0` on Python 3.13+ and `numpy>=1.26,<2.0` on Python `<3.13`. **Untested:** `paddleocr==2.10.0` + `numpy>=2.0` has not yet been verified live inside Colab Python 3.13.
 - Notebook repo URL currently points to `https://github.com/PRAVEEN-D194/Carbon-IQ.git` (`branch: praveen`); confirm alignment if both teammates push to different remotes/branches.
@@ -112,7 +112,7 @@ Complete and validate Phase 1 (Colab/GPU PaddleOCR tuning on `fuel_bill/`, Layou
 
 | Run | Environment | Best Epoch | Precision (`seqeval`) | Recall (`seqeval`) | F1 (`seqeval`) | Token Acc | Field EM | Doc EM | Notes |
 |---|---|---:|---:|---:|---:|---:|---:|---:|---|
-| Smoke test (2 epochs, 64/32/32) | RTX 3050 A 4 GB (CUDA `fp16`) | 2 | 0.0000 | 0.0000 | 0.0000 | 0.8481 (val) / 0.8612 (test) | 0.0000 | 0.0000 | `server/models/smoke/metrics.json`; verified pipeline runs cleanly |
+| Smoke test (2 epochs, 64/32/32) | RTX 3050 A 4 GB (CUDA `fp16`) | 2 | 0.0000 | 0.0000 | 0.0000 | 0.8481 (val) / 0.8612 (test) | 0.0000 | 0.0000 | `smoke/` artifacts later deleted (verified pipeline runs cleanly) |
 | Full baseline — **Val** (161 docs, 1,160 spans) | RTX 3050 A 4 GB (CUDA `fp16`, bs=1, ga=8) | 10 | 0.9546 | 0.9612 | 0.9579 | 0.9851 | 0.9612 | 0.7640 | `val_loss=0.1143` (lowest `val_loss=0.1013`, peak `doc_EM=0.8012` at epoch 6) |
 | Full baseline — **Test** (444 docs, 2,337 spans) | RTX 3050 A 4 GB (CUDA `fp16`, bs=1, ga=8) | 10 | 0.9166 | 0.9542 | **0.9350** | 0.9870 | 0.9542 | 0.7197 | `server/models/layoutlmv3-act/metrics.json`; `loss=0.0820`; 10/57 entities, GT boxes |
 
@@ -135,4 +135,4 @@ Complete and validate Phase 1 (Colab/GPU PaddleOCR tuning on `fuel_bill/`, Layou
 
 ## Next Development Task
 
-Run an end-to-end **PaddleOCR → `LayoutLMv3Predictor` (`server/models/layoutlmv3-act/best`) → `extract_structured_document`** verification on real sample images (`SROIE2019` test, `cord-1000` test, and `fuel_bill/receipt_001.png`) to measure real-world OCR impact, tune `fuel_bill/` OCR settings, and begin annotating carbon-domain invoices (electricity, fuel, gas, steam, water, freight, waste, materials) via the Label Studio bridge (`act/data/annotation.py`).
+Benchmark `fuel_bill/` OCR settings (`det_limit_side_len=1440` + `enhance_contrast=True`) and decide on splitting glued `KEY:VALUE` OCR tokens, collect/annotate real domain-specific carbon invoices (electricity, fuel, gas, steam, water, freight, waste, materials) via Label Studio (`act/data/annotation.py`), and source a verified official emission factor dataset before starting Phase 4 backend API/DB integration.
