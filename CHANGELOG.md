@@ -13,6 +13,7 @@ All notable changes to ACT (Automated Carbon Tracking) will be documented in thi
 - Added 6 unit tests covering these edge cases (46 total tests passing, 0 warnings).
 
 ### Added
+- Completed first baseline `microsoft/layoutlmv3-base` fine-tuning run locally on RTX 3050 A (4 GB VRAM, CUDA `fp16`, 10 epochs, batch 1 / grad accum 8; artifacts gitignored under `server/models/layoutlmv3-act/`). Held-out 444-doc `SROIE2019` + `CORD-1000` test metrics (`metrics.json`): `seqeval` F1 `0.9350` (`P=0.9166`, `R=0.9542`), `field_exact_match=0.9542`, `document_exact_match=0.7197` (10 of 57 ACT entity types, ground-truth OCR boxes).
 - Phase 3 lightweight emission factor registry and carbon calculation engine (zero heavy ML deps, no fabricated official emission factors hardcoded):
   - `server/src/act/emission_factors/registry.py` (`EmissionFactor`, `EmissionFactorQuery`, `EmissionFactorMatch`, `EmissionFactorRegistry` with JSON load/save, duplicate ID rejection, exact region/year/Scope 2 method matching, explicit `allow_global_fallback` warnings, and `AmbiguousEmissionFactorError`).
   - `server/src/act/carbon_calculation/units.py` (explicit same-dimension unit conversions for energy, volume, mass, distance, emissions, and passenger count; rejects cross-dimension conversions).

@@ -2,11 +2,11 @@
 
 ## Current Phase
 
-Phase 1 – Model Training & Evaluation Pending (Code Implemented for Phases 1–3, Offline-Tested).
+Phase 1 – Baseline LayoutLMv3 Model Trained & Evaluated on SROIE2019 + CORD-1000 (10/57 Entities); Domain-Specific Carbon Invoice Data & End-to-End PaddleOCR Evaluation Pending.
 
 ## Overall Progress
 
-Core modular Python code for Phases 1, 2, and 3 is implemented and offline-tested. No fine-tuned LayoutLMv3 checkpoint, domain-specific carbon invoice annotations, real emission factor dataset, backend API/DB (Phase 4), frontend UI (Phase 5), or auth/deployment (Phase 6) exist yet.
+Baseline `microsoft/layoutlmv3-base` token classification model fine-tuned and evaluated locally on RTX 3050 A (4 GB VRAM) achieving **`0.9350` `seqeval` F1** on the 444-doc held-out test set (`SROIE2019` + `CORD-1000`, 10 of 57 ACT entity types, ground-truth OCR boxes). Phases 2–3 offline modules are implemented and unit-tested. Still pending: live PaddleOCR → LayoutLMv3 end-to-end eval, annotated carbon-domain invoices (fuel, electricity, gas, steam, water, freight, waste, materials), real emission factor dataset, backend API/DB (Phase 4), frontend UI (Phase 5), and auth/deployment (Phase 6).
 
 ## Confirmed Technical Direction
 
@@ -63,11 +63,11 @@ Complete and validate Phase 1 (Colab/GPU PaddleOCR tuning on `fuel_bill/`, Layou
 - [x] Phase 2 data validation & normalization implemented locally (`server/src/act/data_validation/`: `parsers.py`, `validator.py`) with 8 lightweight offline tests passing in 0.39s.
 - [x] Phase 2 classification layers implemented locally (`document_classification/`, `activity_classification/`, `scope_classification/` — strictly decoupled with context-aware Scope 1/2/3 rules and explicit water methodology) with 8 lightweight offline tests passing (16 total Phase 2 tests in 0.39s).
 - [x] Phase 3 emission factor registry & carbon calculation engine implemented locally (`emission_factors/registry.py`, `carbon_calculation/units.py`, `carbon_calculation/calculator.py` — no hardcoded official factor values, explicit dimensional unit conversions, Scope 2 location/market dual support, strict refusal guards, traceable aggregation) with 7 lightweight offline tests passing (23 Phase 2–3 tests in 0.53s).
+- [x] Model fine-tuned (`server/models/layoutlmv3-act/`, `microsoft/layoutlmv3-base`, 10 epochs on RTX 3050 A 4 GB VRAM, CUDA `fp16`, batch 1 / grad accum 8; best epoch `10`).
+- [x] Model evaluated on held-out 444-doc `SROIE2019` + `CORD-1000` test set (`server/models/layoutlmv3-act/metrics.json`: **`final_test_metrics` `seqeval` F1 = `0.9350`**, `P = 0.9166`, `R = 0.9542`, `field_EM = 0.9542`, `doc_EM = 0.7197` — covers 10 of 57 ACT entity types using dataset ground-truth boxes).
 - [ ] Dataset collection finalized (domain-specific carbon invoices still needed; `fuel_bill/` has 252 unlabeled synthetic single-template PNGs).
-- [ ] Model fine-tuned.
-- [ ] Model evaluated.
-- [ ] Inference pipeline completed.
-- [ ] Structured extraction validated.
+- [ ] Inference pipeline completed (verified end-to-end with live PaddleOCR outputs + `LayoutLMv3Predictor`).
+- [ ] Structured extraction validated (on real carbon-domain invoices with live PaddleOCR).
 
 ## Pending Tasks
 
@@ -102,13 +102,31 @@ Complete and validate Phase 1 (Colab/GPU PaddleOCR tuning on `fuel_bill/`, Layou
 - Final emission factor sources not finalized (Phase 3 registry intentionally ships empty with no fabricated factors).
 - Production deployment strategy not finalized.
 
-## Baseline Model Metrics (To Be Recorded)
+## Baseline Model Metrics
 
 | Run | Environment | Best Epoch | Precision (`seqeval`) | Recall (`seqeval`) | F1 (`seqeval`) | Token Acc | Field EM | Doc EM | Notes |
 |---|---|---:|---:|---:|---:|---:|---:|---:|---|
-| Smoke test (2 epochs, 64/32) | Pending | — | — | — | — | — | — | — | Verify end-to-end training & export |
-| Full baseline (10 epochs, SROIE+CORD) | Pending | — | — | — | — | — | — | — | 10 of 57 ACT entity types covered |
+| Smoke test (2 epochs, 64/32/32) | RTX 3050 A 4 GB (CUDA `fp16`) | 2 | 0.0000 | 0.0000 | 0.0000 | 0.8481 (val) / 0.8612 (test) | 0.0000 | 0.0000 | `server/models/smoke/metrics.json`; verified pipeline runs cleanly |
+| Full baseline — **Val** (161 docs, 1,160 spans) | RTX 3050 A 4 GB (CUDA `fp16`, bs=1, ga=8) | 10 | 0.9546 | 0.9612 | 0.9579 | 0.9851 | 0.9612 | 0.7640 | `val_loss=0.1143` (lowest `val_loss=0.1013`, peak `doc_EM=0.8012` at epoch 6) |
+| Full baseline — **Test** (444 docs, 2,337 spans) | RTX 3050 A 4 GB (CUDA `fp16`, bs=1, ga=8) | 10 | 0.9166 | 0.9542 | **0.9350** | 0.9870 | 0.9542 | 0.7197 | `server/models/layoutlmv3-act/metrics.json`; `loss=0.0820`; 10/57 entities, GT boxes |
+
+### Per-Entity Test Breakdown (`final_test_metrics`, `server/models/layoutlmv3-act/metrics.json`)
+
+| Entity | Precision | Recall | F1 | Support |
+|---|---:|---:|---:|---:|
+| `INVOICE_DATE` | 0.9794 | 1.0000 | 0.9896 | 333 |
+| `LINE_ITEM_QUANTITY` | 0.9604 | 0.9909 | 0.9754 | 220 |
+| `LINE_ITEM_AMOUNT` | 0.9354 | 0.9801 | 0.9572 | 251 |
+| `SUPPLIER_NAME` | 0.9306 | 0.9728 | 0.9513 | 331 |
+| `SUBTOTAL` | 0.9275 | 0.9697 | 0.9481 | 66 |
+| `TAX_AMOUNT` | 0.9130 | 0.9545 | 0.9333 | 44 |
+| `SUPPLIER_ADDRESS` | 0.8739 | 0.9385 | 0.9050 | 325 |
+| `LINE_ITEM_DESCRIPTION` | 0.8973 | 0.9077 | 0.9025 | 260 |
+| `TOTAL_AMOUNT` | 0.8710 | 0.9205 | 0.8950 | 440 |
+| `LINE_ITEM_UNIT_PRICE` | 0.9077 | 0.8806 | 0.8939 | 67 |
+
+*(Caveats: all remaining 47 carbon-specific ACT entity types have 0 training examples so far; metrics use dataset ground-truth boxes rather than live PaddleOCR output; `val_loss` rose slightly after epoch 6 indicating mild late-epoch overfitting.)*
 
 ## Next Development Task
 
-Run Google Colab Notebooks `01 → 02 → 03` (using the Python 3.13-fixed install cells) to tune PaddleOCR on `fuel_bill/`, fine-tune LayoutLMv3 on `processed/` (smoke test first, then 10 epochs), record `seqeval` precision/recall/F1 + field exact match metrics, and verify end-to-end extraction. In parallel, collect/annotate real domain-specific carbon invoices via Label Studio (`act/data/annotation.py`) and prepare a verified emission factor dataset before starting Phase 4 backend API/DB integration.
+Run an end-to-end **PaddleOCR → `LayoutLMv3Predictor` (`server/models/layoutlmv3-act/best`) → `extract_structured_document`** verification on real sample images (`SROIE2019` test, `cord-1000` test, and `fuel_bill/receipt_001.png`) to measure real-world OCR impact, tune `fuel_bill/` OCR settings, and begin annotating carbon-domain invoices (electricity, fuel, gas, steam, water, freight, waste, materials) via the Label Studio bridge (`act/data/annotation.py`).
