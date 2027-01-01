@@ -65,8 +65,14 @@ Complete and validate Phase 1 (Colab/GPU PaddleOCR tuning on `fuel_bill/`, Layou
 - [x] Phase 3 emission factor registry & carbon calculation engine implemented locally (`emission_factors/registry.py`, `carbon_calculation/units.py`, `carbon_calculation/calculator.py` — no hardcoded official factor values, explicit dimensional unit conversions, Scope 2 location/market dual support, strict refusal guards, traceable aggregation) with 7 lightweight offline tests passing (23 Phase 2–3 tests in 0.53s).
 - [x] Model fine-tuned (`server/models/layoutlmv3-act/`, `microsoft/layoutlmv3-base`, 10 epochs on RTX 3050 A 4 GB VRAM, CUDA `fp16`, batch 1 / grad accum 8; best epoch `10`).
 - [x] Model evaluated on held-out 444-doc `SROIE2019` + `CORD-1000` test set (`server/models/layoutlmv3-act/metrics.json`: **`final_test_metrics` `seqeval` F1 = `0.9350`**, `P = 0.9166`, `R = 0.9542`, `field_EM = 0.9542`, `doc_EM = 0.7197` — covers 10 of 57 ACT entity types using dataset ground-truth boxes).
+- [x] Cleaned disposable checkpoints (`smoke/`, `checkpoint-9/`, `checkpoint-10/` deleted); `server/models/` reduced from `3.0 GB` to `485 MB` (`layoutlmv3-act/best/`, `metrics.json`, `training_config.json` retained).
+- [x] Live end-to-end pipeline verified (`PaddleOCREngine → LayoutLMv3Predictor → extract_from_ocr_and_model`) on 3 sample images (`cuda`, `fp16=False` at inference):
+  - `SROIE2019/test/img/X00016469670.jpg`: 4/4 fields extracted (`supplier_name`, `supplier_address`, `invoice_date` glued w/ timestamp, `total_amount`; `0.977–0.991` conf, `requires_review=False`).
+  - `cord-1000/test/image/receipt_00000.png`: 6 spans extracted (`subtotal`, `tax_amount`, 2 split `line_items`); missed `TOTAL 60.000`, OCR misread `60.000 → E0.000` & `2 → 2-`.
+  - `fuel_bill/receipt_001.png`: `0` spans extracted, `requires_review=True` (expected domain shift + PP-OCRv3 key:value gluing like `AMOUNT:500.00`, `DATE:2026-01-0107:00`).
+- [x] Single-command faculty demo runner added (`server/src/act/demo.py`, `python -m act.demo`) selecting a fresh unseen test image per run (`used_images.json`), saving `ocr.json`, `extraction.json`, `validation.json`, and `annotated.png` (verified across 2 live consecutive runs: `X51005268275`, `X51007846266` + 3 unit tests passing in `test_demo.py`).
 - [ ] Dataset collection finalized (domain-specific carbon invoices still needed; `fuel_bill/` has 252 unlabeled synthetic single-template PNGs).
-- [ ] Inference pipeline completed (verified end-to-end with live PaddleOCR outputs + `LayoutLMv3Predictor`).
+- [ ] Inference pipeline completed (still needs tuning/validation on real carbon-domain invoices).
 - [ ] Structured extraction validated (on real carbon-domain invoices with live PaddleOCR).
 
 ## Pending Tasks
