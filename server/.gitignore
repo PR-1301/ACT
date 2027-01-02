@@ -4,6 +4,7 @@ __pycache__
 src/datasets/
 models/
 outputs/
+uploads/
 *.pt
 *.pth
 *.bin
