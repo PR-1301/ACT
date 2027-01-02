@@ -2,11 +2,11 @@
 
 ## Current Phase
 
-Phase 1 – Baseline LayoutLMv3 Model Trained & Evaluated on SROIE2019 + CORD-1000 (10/57 Entities); Domain-Specific Carbon Invoice Data & End-to-End PaddleOCR Evaluation Pending.
+Phase 4 – Lightweight FastAPI + MongoDB Backend Implemented & Offline-Tested (Live MongoDB Atlas & Colab Remote Inference Connection Pending); Domain-Specific Carbon Invoice Data & Phase 5 Frontend Pending.
 
 ## Overall Progress
 
-Baseline `microsoft/layoutlmv3-base` token classification model fine-tuned and evaluated locally on RTX 3050 A (4 GB VRAM) achieving **`0.9350` `seqeval` F1** on the 444-doc held-out test set (`SROIE2019` + `CORD-1000`, 10 of 57 ACT entity types, ground-truth OCR boxes). Phases 2–3 offline modules are implemented and unit-tested. Still pending: live PaddleOCR → LayoutLMv3 end-to-end eval, annotated carbon-domain invoices (fuel, electricity, gas, steam, water, freight, waste, materials), real emission factor dataset, backend API/DB (Phase 4), frontend UI (Phase 5), and auth/deployment (Phase 6).
+Baseline `microsoft/layoutlmv3-base` token classification model fine-tuned and evaluated on RTX 3050 A (4 GB VRAM) achieving **`0.9350` `seqeval` F1** on the 444-doc held-out test set (`SROIE2019` + `CORD-1000`, 10 of 57 ACT entity types, ground-truth OCR boxes). Phases 2–3 offline modules are implemented and unit-tested. **Phase 4** backend API (`FastAPI + Uvicorn + PyMongo` via `CarbonStore` with `MongoCarbonStore` and `InMemoryCarbonStore`) is now implemented and offline-tested (`48 passed` across Phase 4, Phase 2–3, and schema tests; zero local `torch`/`transformers`/`paddleocr` loaded). Still pending: live MongoDB Atlas / local MongoDB connection verification, Colab Notebook `03` end-to-end API wiring, live PaddleOCR → LayoutLMv3 domain-invoice eval, annotated carbon-domain invoices, verified official emission factor dataset, Phase 5 React + Vite frontend UI, and Phase 6 auth/RBAC/deployment.
 
 ## Confirmed Technical Direction
 
@@ -15,11 +15,13 @@ Baseline `microsoft/layoutlmv3-base` token classification model fine-tuned and e
 - Framework: PyTorch
 - Model task: Token Classification
 - Label format: BIO (`labels.json` v1.0.0 frozen at 57 entity types / 115 labels)
+- Backend API: FastAPI + Uvicorn + `python-multipart` (local lightweight server delegating heavy AI to `RemoteInferenceClient`)
+- Database: MongoDB via PyMongo (`dnspython` installed for Atlas `mongodb+srv://...` or local `mongodb://127.0.0.1:27017`; `InMemoryCarbonStore` for offline testing)
 - Frontend: React + Vite (scaffold only)
 
 ## Current Development Focus
 
-Baseline retail-receipt LayoutLMv3 (`SROIE2019` + `CORD-1000`, `0.9350` test F1) and the live end-to-end demo (`act.demo`) are complete. Focus now shifts to tuning `fuel_bill/` OCR & `KEY:VALUE` splitting, annotating real carbon-domain invoices (fuel, electricity, gas, steam, water, freight, waste, materials), and acquiring verified official emission factors before integrating Phases 4–6.
+Phase 4 FastAPI + MongoDB backend is implemented and offline-tested. Next immediate work splits into connecting live MongoDB Atlas (`server/.env`) + Colab Notebook `03` (`ACT_INFERENCE_BASE_URL`), building **Phase 5** (React + Vite frontend under `client/`), and continuing the AI/Data track (tuning `fuel_bill/` OCR & `KEY:VALUE` splitting, annotating real carbon-domain invoices, and sourcing verified official emission factors).
 
 ## Completed Tasks
 
@@ -63,6 +65,14 @@ Baseline retail-receipt LayoutLMv3 (`SROIE2019` + `CORD-1000`, `0.9350` test F1)
 - [x] Phase 2 data validation & normalization implemented locally (`server/src/act/data_validation/`: `parsers.py`, `validator.py`) with 8 lightweight offline tests passing in 0.39s.
 - [x] Phase 2 classification layers implemented locally (`document_classification/`, `activity_classification/`, `scope_classification/` — strictly decoupled with context-aware Scope 1/2/3 rules and explicit water methodology) with 8 lightweight offline tests passing (16 total Phase 2 tests in 0.39s).
 - [x] Phase 3 emission factor registry & carbon calculation engine implemented locally (`emission_factors/registry.py`, `carbon_calculation/units.py`, `carbon_calculation/calculator.py` — no hardcoded official factor values, explicit dimensional unit conversions, Scope 2 location/market dual support, strict refusal guards, traceable aggregation) with 7 lightweight offline tests passing (23 Phase 2–3 tests in 0.53s).
+- [x] Phase 4 lightweight backend & MongoDB persistence layer implemented locally (zero `torch`/`transformers`/`paddleocr` installed or loaded on the i7-1255U / 16 GB laptop):
+  - Optional `backend` extra in `server/pyproject.toml` (`fastapi`, `uvicorn`, `pymongo`, `dnspython`, `python-multipart`) installed into `server/.venv`; `httpx` listed under `dev`.
+  - `server/src/act/storage/` (`base.py`, `mongo.py`, `memory.py`) covering 7 collections (`documents`, `ocr_results`, `extraction_results`, `classification_results`, `emission_factors`, `emission_results`, `audit_logs`) with unique/query indexes, lazy `pymongo` import, `_id` stripping, and duplicate-key error mapping.
+  - `server/src/act/api/` (`config.py`, `service.py`, `app.py`) + `server/src/main.py` + `server/.env.example` exposing `/health`, `/api/documents` (upload, list, detail, re-process), `/ocr`, `/extraction` (`GET`/`PATCH` with immutable `raw_extraction` and separate `manual_corrections`), `/classification`, `/scope/confirm`, `/calculate`, `/emissions`, `/api/reports/summary`, and `/api/emission-factors` (starts empty; cleanly returns `skipped_missing_factor` until verified factors are loaded).
+  - `server/.gitignore` updated to ignore `uploads/`.
+  - Offline verification (`server/tests/test_api_and_storage.py` + Phases 2–3 + schemas, 2027-01-02): **`48 passed in 21.08s`** (zero heavy ML imports verified; `main.py` import smoke check passed).
+- [ ] Live MongoDB Atlas / local MongoDB connection verification (awaiting `MONGODB_URI` in `server/.env`).
+- [ ] Live end-to-end backend ↔ Colab Notebook `03` remote inference check (`ACT_INFERENCE_BASE_URL`).
 - [x] Model fine-tuned (`server/models/layoutlmv3-act/`, `microsoft/layoutlmv3-base`, 10 epochs on RTX 3050 A 4 GB VRAM, CUDA `fp16`, batch 1 / grad accum 8; best epoch `10`).
 - [x] Model evaluated on held-out 444-doc `SROIE2019` + `CORD-1000` test set (`server/models/layoutlmv3-act/metrics.json`: **`final_test_metrics` `seqeval` F1 = `0.9350`**, `P = 0.9166`, `R = 0.9542`, `field_EM = 0.9542`, `doc_EM = 0.7197` — covers 10 of 57 ACT entity types using dataset ground-truth boxes).
 - [x] Cleaned disposable checkpoints (`smoke/`, `checkpoint-9/`, `checkpoint-10/` deleted); `server/models/` reduced from `3.0 GB` to `485 MB` (`layoutlmv3-act/best/`, `metrics.json`, `training_config.json` retained).
@@ -103,9 +113,11 @@ Baseline retail-receipt LayoutLMv3 (`SROIE2019` + `CORD-1000`, `0.9350` test F1)
 - Teammate laptop: Intel Core i7-1255U, 16 GB RAM, Intel Iris Xe Graphics (no dedicated NVIDIA GPU); Google Colab T4 GPU notebooks (`notebooks/01–03`) offload heavy OCR tuning, LayoutLMv3 training/eval, and optional hosted inference.
 - Google Colab currently runs Python `3.13.18` by default; `paddlepaddle-gpu` wheels may be unavailable on 3.13 / CUDA 13.0 (falling back to CPU `paddlepaddle`). Notebooks `01` and `03` use `numpy>=2.0,<3.0` on Python 3.13+ and `numpy>=1.26,<2.0` on Python `<3.13`. **Untested:** `paddleocr==2.10.0` + `numpy>=2.0` has not yet been verified live inside Colab Python 3.13.
 - Notebook repo URL currently points to `https://github.com/PRAVEEN-D194/Carbon-IQ.git` (`branch: praveen`); confirm alignment if both teammates push to different remotes/branches.
-- Final backend framework not finalized (`server/src/main.py` empty).
-- Database not finalized.
-- Final emission factor sources not finalized (Phase 3 registry intentionally ships empty with no fabricated factors).
+- Backend API framework selected: **FastAPI + Uvicorn + `python-multipart`** (lightweight local entrypoint `server/src/main.py`; heavy OCR/LayoutLMv3 delegated via `RemoteInferenceClient`).
+- Database selected: **MongoDB** via PyMongo (`dnspython` enables Atlas `mongodb+srv://...` SRV URIs or local `mongodb://127.0.0.1:27017`; `InMemoryCarbonStore` for offline testing).
+- Final emission factor sources not finalized (Phase 3 registry & Phase 4 `/api/emission-factors` intentionally ship empty with no fabricated factors; `/calculate` returns `skipped_missing_factor` until official factors are loaded).
+- Phase 4 backend currently runs in single-tenant local dev mode (authentication, RBAC, organization isolation, and object storage migration are deferred to Phase 6).
+- Live MongoDB Atlas connectivity and `uploads/` persistence under real remote traffic are untested until the user configures `server/.env` (`MONGODB_URI`, `ACT_INFERENCE_BASE_URL`).
 - Production deployment strategy not finalized.
 
 ## Baseline Model Metrics
@@ -135,4 +147,6 @@ Baseline retail-receipt LayoutLMv3 (`SROIE2019` + `CORD-1000`, `0.9350` test F1)
 
 ## Next Development Task
 
-Benchmark `fuel_bill/` OCR settings (`det_limit_side_len=1440` + `enhance_contrast=True`) and decide on splitting glued `KEY:VALUE` OCR tokens, collect/annotate real domain-specific carbon invoices (electricity, fuel, gas, steam, water, freight, waste, materials) via Label Studio (`act/data/annotation.py`), and source a verified official emission factor dataset before starting Phase 4 backend API/DB integration.
+1. Configure `server/.env` from `server/.env.example` with a MongoDB Atlas (free tier) or local MongoDB `MONGODB_URI` and verify `GET /health` reports `database_ready: true` (plus optionally connect `ACT_INFERENCE_BASE_URL` from Colab Notebook `03`).
+2. Start **Phase 5**: build the React + Vite frontend under `client/` (document upload, status tracking, extraction review/corrections, Scope context confirmation, emission factor management, Scope 1/2/3 dashboard, and summary reports).
+3. In parallel on the AI/Data track: benchmark `fuel_bill/` OCR settings (`det_limit_side_len=1440` + `enhance_contrast=True`) and `KEY:VALUE` splitting, collect/annotate real domain-specific carbon invoices via Label Studio (`act/data/annotation.py`), and load a verified official emission factor JSON dataset via `EMISSION_FACTORS_PATH` or `POST /api/emission-factors`.

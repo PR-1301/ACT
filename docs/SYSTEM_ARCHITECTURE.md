@@ -88,9 +88,9 @@ The frontend must not independently implement OCR, document understanding, or ca
 
 ### Technology
 
-Python.
+Python — **FastAPI + Uvicorn + `python-multipart`** (entrypoint: `server/src/main.py`, modular package: `server/src/act/api/`).
 
-The final API framework will be selected after inspecting the existing server implementation.
+On CPU-only developer laptops, the local backend coordinates lightweight upload, validation, classification, persistence, and calculation tasks and delegates heavy PaddleOCR/LayoutLMv3 execution to a remote GPU server via `act.inference_client.RemoteInferenceClient`.
 
 ### Responsibilities
 
@@ -556,9 +556,16 @@ It should not directly process invoice images or OCR text.
 
 ## 13. Data Management Layer
 
-The data management layer stores and organizes application information.
+The data management layer stores and organizes application information via the `CarbonStore` interface (`server/src/act/storage/`), implemented by `MongoCarbonStore` (**MongoDB** via PyMongo + `dnspython`, supporting MongoDB Atlas `mongodb+srv://...` or local `mongodb://127.0.0.1:27017`) and `InMemoryCarbonStore` (offline testing).
 
-The final database technology will be selected during backend implementation.
+Implemented collections:
+- `documents` (metadata, SHA-256 hash, original file path, status, duplicate links, errors, timestamps)
+- `ocr_results` (`OCRDocumentResult` keyed by `document_id`)
+- `extraction_results` (immutable `raw_extraction`, separate `manual_corrections` audit trail, and recomputed `validated_result`)
+- `classification_results` (`document_classification`, `activities`, `scope_results`, persisted `scope_contexts`)
+- `emission_factors` (unique `factor_id` + compound index on `(activity_type, region, reporting_year, scope2_method)`)
+- `emission_results` (`EmissionCalculationResult` linked to `document_id`, `activity_id`, and `factor_id`)
+- `audit_logs` (timestamped history of uploads, processing events, manual corrections, Scope confirmations, factor registrations, and calculations)
 
 ### Expected Data Entities
 
@@ -635,25 +642,18 @@ An emission calculation must reference the activity data and emission factor use
 
 ## 14. Application API Layer
 
-The backend will expose APIs to connect the frontend with document processing and carbon calculation services.
+The FastAPI backend (`server/src/act/api/app.py`) exposes REST endpoints connecting the frontend with document processing, human review, classification, and decoupled carbon calculation services. Long-running document processing runs asynchronously via FastAPI `BackgroundTasks` with status tracking.
 
-The exact framework and endpoint definitions will be finalized during implementation.
+Implemented endpoints (single-tenant local dev mode; auth/RBAC arrives in Phase 6):
 
-Expected API operations include:
-
-- Upload document.
-- Retrieve document details.
-- Retrieve processing status.
-- Retrieve OCR results.
-- Retrieve extraction results.
-- Retrieve classification results.
-- Update extracted information.
-- Confirm activity classification.
-- Trigger carbon calculations.
-- Retrieve emission results.
-- Retrieve reports.
-
-Long-running document processing should support asynchronous execution and status tracking rather than requiring the frontend to wait for an entire model inference and calculation pipeline in one request.
+- `GET /health`
+- `POST /api/documents`, `GET /api/documents`, `GET /api/documents/{document_id}`, `POST /api/documents/{document_id}/process`
+- `GET /api/documents/{document_id}/ocr`
+- `GET /api/documents/{document_id}/extraction`, `PATCH /api/documents/{document_id}/extraction`
+- `GET /api/documents/{document_id}/classification`, `POST /api/documents/{document_id}/scope/confirm`
+- `POST /api/documents/{document_id}/calculate`, `GET /api/documents/{document_id}/emissions`
+- `GET /api/reports/summary`
+- `GET /api/emission-factors`, `POST /api/emission-factors`
 
 ## 15. Frontend and Reporting Layer
 
